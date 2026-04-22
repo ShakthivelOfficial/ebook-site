@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Private Placement Playbook</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Lato:wght@300;400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bfs: 1;  /* book font scale — A+/A- buttons drive this */
+    --navy: #0d1b2e;
+    --navy-dark: #060f1c;
+    --navy-mid: #162438;
+    --gold: #c9a84c;
+    --gold-light: #e8d098;
+    --gold-pale: #f5ecd4;
+    --cream: #faf6ee;
+    --text: #1a2a3a;
+    --text-muted: #5a7a95;
+    --rule: #d4c4a0;
+  }
+
+  html, body {
+    width: 100%; min-height: 100%;
+    background: #1a1a2a;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-family: 'Lato', sans-serif;
+    overflow: auto;
+    user-select: none;
+    padding-bottom: 32px;
+  }
+
+  /* ── SCENE ── */
+  .scene {
+    width: min(420px, 92vw);
+    height: min(580px, 85vh);
+    position: relative;
+  }
+
+  /* ── BOOK SHELL ── */
+  .book {
+    width: 100%; height: 100%;
+    position: relative;
+    /* 3D perspective so rotateY on pages looks like a real page turn */
+    perspective: 1100px;
+    perspective-origin: 50% 50%;
+  }
+
+  /* ── SPINE SHADOW ── */
+  .book::before {
+    content: '';
+    position: absolute;
+    left: -18px; top: 2%; width: 18px; height: 96%;
+    background: linear-gradient(to right, #000 0%, #0a0a14 40%, #1a1a2e 100%);
+    border-radius: 3px 0 0 3px;
+    transform-origin: right center;
+    transform: translateX(-100%);
+    box-shadow: -8px 0 24px rgba(0,0,0,0.7);
+  }
+
+  /* ── PAGES ── */
+  .page {
+    position: absolute;
+    width: 100%; height: 100%;
+    border-radius: 4px;
+    opacity: 0;
+    pointer-events: none;
+    /* transition set per-state below */
+  }
+  .page.is-current {
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 5;
+  }
+  /* ── PAGE TURN: forward (next page) ──
+     Outgoing page folds away to the left, pivot at left spine */
+  .page.turn-out-fwd {
+    animation: turnOutFwd 0.40s cubic-bezier(0.55, 0, 0.85, 0.06) forwards;
+    transform-origin: left center;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 1;
+    backface-visibility: hidden;
+  }
+  /* ── PAGE TURN: backward (prev page) ──
+     Outgoing page folds away to the right, pivot at right spine */
+  .page.turn-out-bwd {
+    animation: turnOutBwd 0.40s cubic-bezier(0.55, 0, 0.85, 0.06) forwards;
+    transform-origin: right center;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 1;
+    backface-visibility: hidden;
+  }
+  /* ── REVEAL: subtle brightening as incoming page is uncovered ── */
+  .page.turn-reveal {
+    animation: turnReveal 0.40s ease-out forwards;
+    z-index: 5;
+  }
+
+  /* Forward: current page folds away to the left (spine hinge) */
+  @keyframes turnOutFwd {
+    0%   { transform: rotateY(0deg);   filter: brightness(1.0) drop-shadow(0px 0 0px transparent); }
+    30%  { filter: brightness(0.72) drop-shadow(-14px 0 22px rgba(0,0,0,0.5)); }
+    70%  { filter: brightness(0.32) drop-shadow(-5px 0 10px rgba(0,0,0,0.3)); }
+    100% { transform: rotateY(-90deg); filter: brightness(0) drop-shadow(0px 0 0px transparent); }
+  }
+  /* Backward: current page folds away to the right */
+  @keyframes turnOutBwd {
+    0%   { transform: rotateY(0deg);  filter: brightness(1.0) drop-shadow(0px 0 0px transparent); }
+    30%  { filter: brightness(0.72) drop-shadow(14px 0 22px rgba(0,0,0,0.5)); }
+    70%  { filter: brightness(0.32) drop-shadow(5px 0 10px rgba(0,0,0,0.3)); }
+    100% { transform: rotateY(90deg); filter: brightness(0) drop-shadow(0px 0 0px transparent); }
+  }
+  /* Incoming page brightens as it is revealed beneath the turning page */
+  @keyframes turnReveal {
+    0%   { filter: brightness(0.6); }
+    55%  { filter: brightness(0.88); }
+    100% { filter: brightness(1.0); }
+  }
+
+  
+  
+  
+
+  /* faces */
+  .page-front {
+    width: 100%; height: 100%;
+    overflow: hidden;  /* keeps border-radius clip */
+    border-radius: 4px;
+    display: flex; flex-direction: column;
+  }
+
+
+  /* page shadow during flip */
+  
+
+  /* click-zone overlays removed — navigation via Back/Next buttons only */
+
+  /* ── NAV BAR ── */
+  .nav {
+    display: flex; align-items: center; gap: 16px;
+    margin-top: 16px;
+  }
+  .nav-btn {
+    background: rgba(201,168,76,0.12);
+    border: 1px solid rgba(201,168,76,0.38);
+    color: var(--gold);
+    font-family: 'Lato', sans-serif;
+    font-size: calc(12px * var(--bfs)); font-weight: 800;
+    letter-spacing: 2.5px;
+    padding: 9px 22px;
+    border-radius: 28px;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease,
+                transform 0.15s ease, box-shadow 0.2s ease;
+    text-transform: uppercase;
+    min-width: 94px;
+    outline: none;
+  }
+  .nav-btn:hover:not(:disabled) {
+    background: rgba(201,168,76,0.24);
+    border-color: rgba(201,168,76,0.65);
+    transform: translateY(-2px);
+    box-shadow: 0 5px 14px rgba(0,0,0,0.35);
+  }
+  .nav-btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.97);
+    box-shadow: none;
+  }
+  .nav-btn:disabled {
+    opacity: 0.28;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+  .page-counter {
+    color: rgba(201,168,76,0.65);
+    font-size: calc(11px * var(--bfs)); letter-spacing: 3px;
+    text-transform: uppercase;
+    min-width: 82px;
+    text-align: center;
+    font-family: 'Lato', sans-serif;
+  }
+
+  /* ── HINT ── */
+  .hint {
+    color: rgba(201,168,76,0.45);
+    font-size: calc(10px * var(--bfs)); letter-spacing: 1.8px;
+    text-transform: uppercase;
+    margin-top: 9px;
+    text-align: center;
+    animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:0.38} 50%{opacity:0.85} }
+
+  /* ══════════════════════════════════
+     PAGE CONTENT STYLES
+  ══════════════════════════════════ */
+  .p-cover {
+    background: var(--navy);
+    display: flex; flex-direction: column;
+    position: relative; overflow: hidden;  /* intentional */
+  }
+  .cover-gold-top { height: 7px; background: var(--gold); flex-shrink: 0; }
+  .cover-gold-bot { height: 4px; background: var(--gold); flex-shrink: 0; margin-top: auto; }
+  .cover-dark-bot {
+    background: #060f1c;
+    padding: 10px 24px 8px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-top: 1px solid rgba(201,168,76,0.15);
+  }
+  .cover-inner {
+    flex: 1; display: flex; flex-direction: column;
+    padding: 20px 28px 16px; position: relative;
+  }
+  .cover-corner { position: absolute; width: 18px; height: 18px; }
+  .cover-corner.tl { top:10px;left:10px; border-top:1px solid rgba(201,168,76,0.4); border-left:1px solid rgba(201,168,76,0.4); }
+  .cover-corner.tr { top:10px;right:10px; border-top:1px solid rgba(201,168,76,0.4); border-right:1px solid rgba(201,168,76,0.4); }
+  .cover-corner.bl { bottom:10px;left:10px; border-bottom:1px solid rgba(201,168,76,0.4); border-left:1px solid rgba(201,168,76,0.4); }
+  .cover-corner.br { bottom:10px;right:10px; border-bottom:1px solid rgba(201,168,76,0.4); border-right:1px solid rgba(201,168,76,0.4); }
+  .cover-pub { font-size: calc(7px * var(--bfs)); letter-spacing: 4px; color: rgba(201,168,76,0.7); text-transform: uppercase; margin-bottom: 12px; }
+  .cover-rule { height: 1px; background: rgba(201,168,76,0.3); margin-bottom: 16px; }
+  .cover-the { font-family: 'Lato'; font-weight: 300; font-size: calc(10px * var(--bfs)); letter-spacing: 7px; color: var(--gold); text-transform: uppercase; margin-bottom: 4px; }
+  .cover-title { font-family: 'Playfair Display'; font-weight: 900; font-size: clamp(calc(30px * var(--bfs)), 7vw, calc(40px * var(--bfs))); line-height: 1.05; color: #f0e6c8; }
+  .cover-title .gold { color: var(--gold); }
+  .cover-diamond { display: flex; align-items: center; gap: 8px; margin: 14px 0; }
+  .cover-diamond .line { flex:1; height: 1px; background: rgba(201,168,76,0.25); }
+  .cover-diamond .d { width: 6px; height: 6px; background: var(--gold); transform: rotate(45deg); flex-shrink: 0; }
+  .cover-sub { font-size: calc(10px * var(--bfs)); color: rgba(201,168,76,0.5); line-height: 1.7; font-weight: 300; }
+  .cover-author-block { margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(201,168,76,0.15); }
+  .cover-by { font-size: calc(7px * var(--bfs)); letter-spacing: 3px; color: rgba(201,168,76,0.4); text-transform: uppercase; margin-bottom: 3px; }
+  .cover-name { font-family: 'Playfair Display'; font-style: italic; font-size: calc(17px * var(--bfs)); color: var(--gold); margin-bottom: 2px; }
+  .cover-title-sm { font-size: calc(7px * var(--bfs)); letter-spacing: 1.5px; color: rgba(201,168,76,0.35); text-transform: uppercase; }
+  .cover-web { font-size: calc(8px * var(--bfs)); letter-spacing: 2px; color: rgba(201,168,76,0.55); text-transform: uppercase; }
+  .cover-pillar { font-size: calc(7px * var(--bfs)); color: rgba(201,168,76,0.35); letter-spacing: 1px; }
+
+  /* interior pages */
+  .p-interior {
+    background: var(--cream);
+    display: flex; flex-direction: column;
+  }
+  .p-head { height: 5px; background: var(--gold); flex-shrink: 0; }
+  .p-content { flex: 1; min-height: 0; padding: 18px 22px 14px; overflow-y: auto; overflow-x: hidden; word-wrap: break-word; overflow-wrap: break-word; scrollbar-width: thin; scrollbar-color: rgba(201,168,76,0.3) transparent; }
+  .p-content::-webkit-scrollbar { width: 3px; }
+  .p-content::-webkit-scrollbar-track { background: transparent; }
+  .p-content::-webkit-scrollbar-thumb { background: rgba(201,168,76,0.35); border-radius: 2px; }
+
+  .p-foot {
+    padding: 6px 22px;
+    border-top: 1px solid rgba(201,168,76,0.2);
+    background: rgba(201,168,76,0.04);
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0;
+    position: relative; z-index: 25;
+  }
+  .p-foot-title { font-size: calc(7.5px * var(--bfs)); letter-spacing: 1.5px; color: rgba(13,27,46,0.4); text-transform: uppercase; }
+  a.p-foot-title { color: rgba(201,168,76,0.7); cursor: pointer; transition: color 0.2s; }
+  a.p-foot-title:hover { color: rgba(201,168,76,1); text-decoration: underline; }
+  .p-foot-pg { font-size: calc(8px * var(--bfs)); color: rgba(13,27,46,0.4); font-weight: 700; }
+
+  /* typography */
+  .ch-label { font-size: calc(7.5px * var(--bfs)); letter-spacing: 4px; color: var(--gold); text-transform: uppercase; margin-bottom: 3px; }
+  .ch-title { font-family: 'Playfair Display'; font-weight: 700; font-size: clamp(calc(16px * var(--bfs)), 4vw, calc(21px * var(--bfs))); line-height: 1.15; color: var(--navy); margin-bottom: 3px; }
+  .ch-sub { font-size: calc(9px * var(--bfs)); color: var(--gold); font-style: italic; margin-bottom: 10px; font-family: 'Libre Baskerville'; }
+  .ch-rule { height: 1.5px; background: var(--gold); margin-bottom: 12px; }
+  .body-text { font-size: calc(9.5px * var(--bfs)); line-height: 1.75; color: var(--text); font-family: 'Libre Baskerville'; margin-bottom: 9px; text-align: justify; word-wrap: break-word; overflow-wrap: break-word; }
+  .section-head { font-family: 'Playfair Display'; font-weight: 700; font-size: calc(11px * var(--bfs)); color: var(--navy); margin: 12px 0 4px; }
+  .pullquote {
+    border-left: 2.5px solid var(--gold);
+    background: rgba(201,168,76,0.06);
+    padding: 8px 12px;
+    margin: 10px 0;
+    font-family: 'Playfair Display'; font-style: italic;
+    font-size: calc(10px * var(--bfs)); line-height: 1.6; color: var(--navy);
+    border-radius: 0 4px 4px 0;
+  }
+  .bullet { font-size: calc(9px * var(--bfs)); color: var(--text); line-height: 1.65; margin-bottom: 4px; display: flex; gap: 6px; font-family: 'Libre Baskerville'; }
+  .bullet::before { content: '◆'; color: var(--gold); font-size: calc(6px * var(--bfs)); flex-shrink: 0; margin-top: 3px; }
+  .takeaway-box {
+    background: var(--navy);
+    border-radius: 5px;
+    padding: 10px 12px;
+    margin-top: 14px;
+  }
+  .takeaway-label { font-size: calc(7px * var(--bfs)); letter-spacing: 3px; color: var(--gold); text-transform: uppercase; margin-bottom: 5px; }
+  .takeaway-item { font-size: calc(8.5px * var(--bfs)); color: rgba(240,230,200,0.85); line-height: 1.6; margin-bottom: 3px; display: flex; gap: 6px; }
+  .takeaway-item::before { content: '›'; color: var(--gold); font-size: calc(11px * var(--bfs)); flex-shrink: 0; line-height: 1.2; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; word-break: break-word; }
+  .two-col-item { background: white; border: 1px solid rgba(201,168,76,0.2); border-radius: 4px; padding: 8px 10px; }
+  .two-col-item .tc-label { font-size: calc(8px * var(--bfs)); font-weight: 700; color: var(--navy); margin-bottom: 3px; }
+  .two-col-item .tc-body { font-size: calc(8px * var(--bfs)); color: var(--text-muted); line-height: 1.5; }
+  .toc-entry { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-bottom: 1px dashed rgba(201,168,76,0.2); border-radius: 3px; transition: background 0.2s; }
+  .toc-clickable { cursor: pointer; }
+  .toc-clickable:hover { background: rgba(201,168,76,0.1); border-bottom-color: rgba(201,168,76,0.4); }
+  .toc-clickable:hover .toc-title { color: var(--gold); }
+  .toc-clickable:active { background: rgba(201,168,76,0.2); }
+  .toc-label { font-size: calc(7.5px * var(--bfs)); color: var(--gold); text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; min-width: 68px; }
+  .toc-dots { flex: 1; border-bottom: 1px dotted rgba(201,168,76,0.25); margin: 0 4px 3px; }
+  .toc-title { font-family: 'Playfair Display'; font-size: calc(10px * var(--bfs)); color: var(--navy); white-space: normal; word-break: break-word; }
+  .toc-arrow { font-size: calc(9px * var(--bfs)); color: rgba(201,168,76,0.5); flex-shrink: 0; transition: color 0.2s, transform 0.2s; }
+  .toc-clickable:hover .toc-arrow { color: var(--gold); transform: translateX(3px); }
+  .stage-row { display: flex; gap: 8px; margin-bottom: 5px; }
+  .stage-num { background: var(--navy); color: var(--gold); font-size: calc(9px * var(--bfs)); font-weight: 700; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .stage-content .stage-title { font-size: calc(8.5px * var(--bfs)); font-weight: 700; color: var(--navy); }
+  .stage-content .stage-desc { font-size: calc(8px * var(--bfs)); color: var(--text-muted); line-height: 1.5; }
+  .objection-row { background: white; border-left: 2px solid var(--gold); padding: 6px 8px; margin-bottom: 5px; border-radius: 0 3px 3px 0; }
+  .obj-q { font-size: calc(8px * var(--bfs)); font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+  .obj-a { font-size: calc(8px * var(--bfs)); color: var(--text-muted); line-height: 1.5; }
+  .resource-section { margin-bottom: 10px; }
+  .resource-label { font-size: calc(8.5px * var(--bfs)); font-weight: 700; color: var(--navy); border-bottom: 1px solid var(--rule); padding-bottom: 3px; margin-bottom: 5px; }
+  .resource-item { font-size: calc(8.5px * var(--bfs)); color: var(--text); line-height: 1.6; display: flex; gap: 5px; }
+  .resource-item::before { content: '•'; color: var(--gold); }
+  .about-name { font-family: 'Playfair Display'; font-weight: 700; font-size: calc(20px * var(--bfs)); color: var(--navy); margin-bottom: 6px; }
+  .contact-row { display: flex; gap: 6px; font-size: calc(8.5px * var(--bfs)); margin-bottom: 3px; }
+  .contact-label { color: var(--gold); font-weight: 700; min-width: 55px; }
+  .contact-val { color: var(--text); }
+  .big-quote { font-family: 'Playfair Display'; font-style: italic; font-size: calc(13px * var(--bfs)); line-height: 1.5; color: var(--navy); text-align: center; padding: 14px 8px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 12px 0; }
+  
+  /* ══════════════════════════════════════════════════
+     NAVIGATION SIDEBAR
+  ══════════════════════════════════════════════════ */
+  .nav-sidebar {
+    position: fixed;
+    right: -360px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 340px;
+    max-height: 86vh;
+    background: var(--navy);
+    border-radius: 12px 0 0 12px;
+    box-shadow: -14px 0 50px rgba(0,0,0,0.75), -2px 0 0 rgba(201,168,76,0.12);
+    transition: right 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid rgba(201,168,76,0.15);
+  }
+  .nav-sidebar.open { right: 0; }
+
+  /* ── Chapter Tab (Toggle) ── */
+  .nav-toggle {
+    position: absolute;
+    left: -108px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 108px;
+    height: 76px;
+    background: linear-gradient(155deg, #d9b85e 0%, var(--gold) 50%, #a87c28 100%);
+    border-radius: 10px 0 0 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    color: var(--navy-dark);
+    user-select: none;
+    transition: background 0.22s ease, box-shadow 0.22s ease, transform 0.18s ease;
+    box-shadow: -6px 0 28px rgba(0,0,0,0.55),
+                inset 0 1px 0 rgba(255,255,255,0.28),
+                inset 0 -1px 0 rgba(0,0,0,0.18);
+  }
+  .nav-toggle:hover {
+    background: linear-gradient(155deg, #ecd988 0%, var(--gold-light) 50%, #c9a84c 100%);
+    box-shadow: -9px 0 36px rgba(0,0,0,0.65),
+                inset 0 1px 0 rgba(255,255,255,0.32),
+                inset 0 -1px 0 rgba(0,0,0,0.1);
+    transform: translateY(-50%) translateX(-5px);
+  }
+  .nav-toggle:active {
+    transform: translateY(-50%) translateX(-2px);
+  }
+  .nav-toggle-icon {
+    font-size: calc(20px * var(--bfs));
+    line-height: 1;
+  }
+  .nav-toggle-divider {
+    width: 32px;
+    height: 1px;
+    background: rgba(13,27,46,0.25);
+    margin: 1px 0;
+  }
+  .nav-toggle-label {
+    font-family: 'Lato', sans-serif;
+    font-size: calc(10px * var(--bfs));
+    font-weight: 900;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    line-height: 1;
+    color: var(--navy-dark);
+  }
+  .nav-toggle-sub {
+    font-family: 'Lato', sans-serif;
+    font-size: calc(7.5px * var(--bfs));
+    font-weight: 400;
+    letter-spacing: 0.8px;
+    color: rgba(6,15,28,0.65);
+    line-height: 1;
+  }
+
+  /* Attract pulse – runs once on load to show the tab is clickable */
+  @keyframes tabAttract {
+    0%   { transform: translateY(-50%) translateX(0);    box-shadow: -6px 0 28px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.28); }
+    20%  { transform: translateY(-50%) translateX(-16px); box-shadow: -12px 0 38px rgba(201,168,76,0.4), inset 0 1px 0 rgba(255,255,255,0.28); }
+    45%  { transform: translateY(-50%) translateX(-8px); }
+    65%  { transform: translateY(-50%) translateX(-13px); box-shadow: -10px 0 34px rgba(201,168,76,0.35), inset 0 1px 0 rgba(255,255,255,0.28); }
+    85%  { transform: translateY(-50%) translateX(-4px); }
+    100% { transform: translateY(-50%) translateX(0);    box-shadow: -6px 0 28px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.28); }
+  }
+  .nav-toggle.tab-attract {
+    animation: tabAttract 0.75s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+
+  /* ── Sidebar Header ── */
+  .nav-header {
+    padding: 20px 22px 16px;
+    border-bottom: 1px solid rgba(201,168,76,0.25);
+    background: linear-gradient(135deg, rgba(201,168,76,0.1) 0%, transparent 100%);
+    flex-shrink: 0;
+  }
+  .nav-header-title {
+    font-family: 'Playfair Display';
+    font-weight: 700;
+    font-size: calc(20px * var(--bfs));
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+  .nav-header-sub {
+    font-size: calc(11px * var(--bfs));
+    color: var(--gold-pale);
+    font-style: italic;
+    opacity: 0.7;
+  }
+
+  /* ── Chapter List ── */
+  .nav-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(201,168,76,0.3) transparent;
+  }
+  .nav-list::-webkit-scrollbar { width: 4px; }
+  .nav-list::-webkit-scrollbar-track { background: transparent; }
+  .nav-list::-webkit-scrollbar-thumb { background: rgba(201,168,76,0.25); border-radius: 2px; }
+
+  .nav-item {
+    padding: 13px 22px;
+    cursor: pointer;
+    transition: background 0.18s ease, border-left-color 0.18s ease;
+    border-left: 4px solid transparent;
+    position: relative;
+  }
+  .nav-item:hover {
+    background: rgba(201,168,76,0.08);
+    border-left-color: rgba(201,168,76,0.6);
+  }
+  .nav-item:hover .nav-item-title {
+    color: var(--gold);
+  }
+  /* Active (current page) item */
+  .nav-item.active {
+    background: rgba(201,168,76,0.13);
+    border-left-color: var(--gold);
+  }
+  .nav-item.active .nav-item-title {
+    color: var(--gold);
+  }
+  .nav-item.active .nav-item-label {
+    opacity: 1;
+  }
+  .nav-item.active::after {
+    content: '●';
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--gold);
+    font-size: calc(7px * var(--bfs));
+    opacity: 0.8;
+  }
+  .nav-item-label {
+    font-size: calc(9px * var(--bfs));
+    color: var(--gold);
+    text-transform: uppercase;
+    letter-spacing: 1.8px;
+    margin-bottom: 4px;
+    opacity: 0.75;
+  }
+  .nav-item-title {
+    font-family: 'Playfair Display';
+    font-size: calc(13.5px * var(--bfs));
+    color: var(--gold-pale);
+    line-height: 1.3;
+    transition: color 0.18s ease;
+  }
+
+  /* ── Sidebar Footer CTA ── */
+  .nav-footer {
+    padding: 14px 18px 16px;
+    border-top: 1px solid rgba(201,168,76,0.18);
+    text-align: center;
+    flex-shrink: 0;
+  }
+  .nav-footer-link {
+    display: block;
+    background: linear-gradient(135deg, var(--gold) 0%, #b8942e 100%);
+    color: var(--navy-dark);
+    padding: 11px 20px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 800;
+    font-size: calc(12px * var(--bfs));
+    transition: all 0.2s ease;
+    text-align: center;
+    letter-spacing: 0.5px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.35);
+  }
+  .nav-footer-link:hover {
+    background: linear-gradient(135deg, var(--gold-light) 0%, var(--gold) 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+  
+  .cta-link {
+    color: var(--gold);
+    text-decoration: none;
+    font-weight: 700;
+    border-bottom: 2px solid var(--gold);
+    transition: all 0.2s;
+    position: relative;
+    z-index: 50;
+    pointer-events: auto;
+  }
+  .cta-link:hover {
+    color: var(--gold-light);
+    border-bottom-color: var(--gold-light);
+  }
+  
+  @media (max-width: 768px) {
+    .nav-sidebar {
+      width: 290px;
+      right: -290px;
+    }
+    .nav-sidebar.open { right: 0; }
+    .nav-toggle {
+      left: -52px;
+      width: 52px;
+      height: 90px;
+      border-radius: 10px 0 0 10px;
+      gap: 3px;
+    }
+    .nav-toggle-icon { font-size: calc(18px * var(--bfs)); }
+    .nav-toggle-label {
+      font-size: calc(8.5px * var(--bfs));
+      letter-spacing: 1.5px;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      margin-top: 2px;
+    }
+    .nav-toggle-divider { display: none; }
+    .nav-toggle-sub { display: none; }
+  }
+
+  /* ── FONT SIZE CONTROLS ── */
+  .font-controls {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 10px;
+  }
+  .font-btn {
+    background: rgba(201,168,76,0.09);
+    border: 1px solid rgba(201,168,76,0.32);
+    color: var(--gold);
+    font-family: 'Lato', sans-serif;
+    font-size: 13px; font-weight: 800;
+    letter-spacing: 1px;
+    padding: 7px 14px;
+    border-radius: 22px;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, transform 0.15s;
+    min-width: 46px;
+    outline: none;
+    line-height: 1;
+  }
+  .font-btn:hover:not(:disabled) {
+    background: rgba(201,168,76,0.22);
+    border-color: rgba(201,168,76,0.6);
+    transform: translateY(-1px);
+  }
+  .font-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+  .font-label {
+    color: rgba(201,168,76,0.55);
+    font-size: 11px; font-family: 'Lato', sans-serif;
+    min-width: 38px; text-align: center;
+    letter-spacing: 1.5px;
+  }
+</style>
+</head>
+<body>
+
+<div class="scene">
+  <div class="book" id="book">
+    <!-- pages built by JS -->
+  </div>
+  <!-- click-zone overlays removed -->
+</div>
+
+<div class="nav">
+  <button class="nav-btn" id="prevBtn">&#8592; Back</button>
+  <div class="page-counter" id="counter">1 / 19</div>
+  <button class="nav-btn" id="nextBtn">Next &#8594;</button>
+</div>
+<div class="font-controls" role="group" aria-label="Text size controls">
+  <button class="font-btn" id="fontDecBtn" title="Decrease text size" aria-label="Decrease text size">A−</button>
+  <span class="font-label" id="fontLabel" aria-live="polite">100%</span>
+  <button class="font-btn" id="fontIncBtn" title="Increase text size" aria-label="Increase text size">A+</button>
+</div>
+<div class="hint" id="hint">Use Back / Next buttons or arrow keys to navigate</div>
+
+<div class="nav-sidebar" id="navSidebar">
+  <div class="nav-toggle" id="navToggle">
+    <span class="nav-toggle-icon">📖</span>
+    <span class="nav-toggle-divider"></span>
+    <span class="nav-toggle-label">Chapters</span>
+    <span class="nav-toggle-sub">Jump to any</span>
+  </div>
+  <div class="nav-header">
+    <div class="nav-header-title">Jump to Chapter</div>
+    <div class="nav-header-sub">Select any chapter to open it instantly</div>
+  </div>
+  <div class="nav-list" id="navList"></div>
+  <div class="nav-footer">
+    <a href="https://turnkeyppm.com/strategy-call" target="_blank" class="nav-footer-link">Book a Strategy Call</a>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  PAGE DATA
+// ══════════════════════════════════════════════════════
+const pages = [
+
+// 0 — COVER
+{type:'cover'},
+
+// 1 — TABLE OF CONTENTS
+{type:'toc'},
+
+// 2 — INTRODUCTION
+{type:'interior', pageNum:1, chLabel:'Introduction', chTitle:'Why I Wrote This Book',
+ content:`
+<div style="border-left:3px solid var(--gold);padding:10px 16px 10px 18px;margin:0 0 16px 0;background:rgba(201,168,76,0.06);border-radius:0 4px 4px 0">
+<p style="font-family:'Playfair Display';font-size:calc(10.5px * var(--bfs));color:var(--text-light);font-style:italic;margin:0 0 5px 0;line-height:1.5">Right now, somewhere in America, a founder with a genuinely good business is sitting across from an investor â and losing.</p>
+<p style="font-family:'Playfair Display';font-size:calc(10.5px * var(--bfs));color:var(--gold);font-style:italic;margin:0;line-height:1.5">Not because the deal is bad. Because no one told them the rules of the room.</p>
+</div>
+<p class="body-text">I started at Merrill Lynch in the late 1960s, ran a NASDAQ-listed technology company, and spent decades working with entrepreneurs across real estate, retail, software, energy, and biotech. I have watched what happens when a genuinely good business — strong revenue, real customers, a fundable opportunity — walks into the capital market without a system. And I have watched the same type of business, structured and presented properly, close its raise in 90 days. The gap between those two outcomes is not talent, luck, or the quality of the deal. It is preparation.</p>
+<p class="body-text">That is why I wrote this book. What is out there on this subject is mostly dry, complicated, or theoretical. What I wanted to give you is a plain-language guide from someone who has sat across the table from investors in real industries — real estate, biotech, retail, technology, commercial fishing — and closed real deals.</p>
+<div class="pullquote">The difference between founders who close and founders who don&#39;t is almost never the quality of the deal. It is the quality of the system behind the deal.</div>
+<div class="section-head">Why Capital Raising Is Harder Than It Looks</div>
+<p class="body-text">Most founders approach a capital raise the same way they approached building their business — by working hard and figuring it out as they go. That works in operations. It rarely works in finance. Investors operate in a world with its own language, its own standards, and its own expectations. Walking into that world unprepared is like showing up to a courtroom without knowing the rules of evidence. You might have the strongest case in the room, but you will still lose.</p>
+<p class="body-text">In fifty years in this business I have seen founders with extraordinary companies fail to raise a single dollar — and I have seen founders with modest businesses close multi-million dollar rounds. The difference was never the deal. It was always the preparation, the structure, and the presentation.</p>
+<div class="section-head">What This Book Will Give You</div>
+<p class="body-text">Everything in this book comes from a system I built through fifty years of real transactions, real clients, and real outcomes. The Four-Pillar System — Legal and Compliance, Finance, Marketing, Sales — is the same framework we use at TurnKey PPM with every client today. It is not a set of principles. It is a sequence of steps that has been tested across industries, deal sizes, and market conditions.</p>
+<p class="body-text">By the time you finish this book, you will understand how a Private Placement Memorandum works and why it matters beyond compliance. You will know what investors are actually asking when they sit across the table from you. You will have a clear picture of the marketing and sales process that converts interested conversations into signed commitments. And you will understand the roadmap — in what order to do things, and why sequence matters as much as substance.</p>
+<div class="section-head">Who This Book Is For</div>
+<p class="body-text">If you are a founder or business owner who needs to raise capital from private investors — whether that is your first time or your fifth — this book is for you. The principles apply whether you are raising $500,000 or $50 million. The structure is the same. The mistakes are the same. And the path to closing is the same.</p>
+<p class="body-text">You are going to learn the Four-Pillar System — Legal and Compliance, Finance, Marketing, Sales — the same framework we use at TurnKey PPM with every client we work with.</p>
+<p class="body-text">Read this. Apply it. And if at any point you want help putting it into practice, we are here.</p>
+<div class="section-head">How to Use This Book</div>
+<p class="body-text">Each chapter is designed to be actionable, not just informational. As you read, pay attention to the places where you recognize your own situation — the documentation gap you have been avoiding, the investor conversation you have been delaying, the follow-up sequence you have been meaning to build. Those recognition moments are your action items. Write them down. The founders who get the most out of a book like this are the ones who read with a pen in hand and treat every chapter as a checklist, not just a narrative.</p>
+<p class="body-text">The downloadable tools at TurnkeyPPM.com/resources are built to match every chapter. If something in the book prompts a question about your own raise, the resources section will have a template or framework to help you answer it. Start there before trying to build anything from scratch.</p>
+<p class="body-text" style="margin-top:8px"><em>Let&#39;s get to work.</em><br><span style="color:var(--gold);font-family:'Playfair Display';font-style:italic">Dominic Scacci</span></p>
+<p class="body-text" style="margin-top:12px;text-align:center"><a href="https://turnkeyppm.com/strategy-call" target="_blank" class="cta-link">Book a free strategy call at TurnkeyPPM.com</a></p>
+`},
+
+// 3 — CH 1
+{type:'interior', pageNum:2, chLabel:'Chapter 1', chTitle:'The Private Placement Advantage',
+ chSub:'Why Private Investors Are the Smartest Path to Growth',
+ content:`
+<p class="body-text">You do not have to go to a bank, give your company away to a VC, or go public to raise serious money. There is another path — a private placement. You set the terms. You choose who invests. You keep control of your company. When structured right, it funds your growth faster and more flexibly than almost any other option.</p>
+<div class="two-col">
+  <div class="two-col-item"><div class="tc-label">Bank Loans</div><div class="tc-body">Personal guarantees, restrictive covenants, slow approvals</div></div>
+  <div class="two-col-item"><div class="tc-label">Venture Capital</div><div class="tc-body">Significant loss of equity, control, and often forced exits</div></div>
+  <div class="two-col-item"><div class="tc-label">Private Placements</div><div class="tc-body">Flexible, fast, tailored. Maintain control. Requires preparation.</div></div>
+  <div class="two-col-item"><div class="tc-label">The Scale</div><div class="tc-body">Over $3.7 trillion raised through Reg D in a single recent year â roughly 20x total IPO volume. This is the dominant way private capital moves in America.</div></div>
+</div>
+<div class="pullquote">Private capital does not flow to the best deal in the room. It flows to the best-prepared founder in the room. Those are almost never the same person — until you make them.</div>
+<div class="section-head">What a Private Placement Actually Is</div>
+<p class="body-text">A private placement is the sale of securities to a select group of investors without going through a public offering. Under Regulation D of the Securities Act, companies can raise capital from accredited investors — individuals with a net worth over $1 million or annual income exceeding $200,000 — without the burden of a full SEC registration. This is the legal framework that makes private capital accessible to companies that are not yet ready, or do not want, to go public.</p>
+<p class="body-text">The two most commonly used exemptions are Rule 506(b) and Rule 506(c). Under 506(b), you can raise from up to 35 non-accredited but sophisticated investors alongside accredited investors — but you cannot advertise the offering publicly. Under 506(c), you can market the offering publicly, but all investors must be verified accredited. Which exemption is right for your raise depends on your existing network, your timeline, and how you plan to reach investors. Your securities attorney will advise you. What matters right now is that both paths are legitimate, widely used, and proven.</p>
+<div class="section-head">Why Private Is Often the Smarter Choice</div>
+<p class="body-text">Founders sometimes assume that a venture capital term sheet is the validation they have been waiting for. In many cases, it is a trap. VC money comes with board seats, preferred share structures, anti-dilution provisions, and liquidation preferences that can leave a founder with little to show even after a successful exit. Private placements give you the negotiating power to set terms that make sense for your business — without surrendering control.</p>
+<p class="body-text">Bank financing has similar problems. Traditional lenders require collateral, personal guarantees, and covenant compliance that can constrain your operations and your decision-making. Private investors, when the deal is structured correctly, become partners. They want you to succeed because their return depends on it. That alignment of interest is powerful.</p>
+<div class="section-head">Common Misconceptions About Raising Private Capital</div>
+<p class="body-text">The biggest misconception I see from first-time founders is that capital raising is primarily a numbers game — find enough investors, pitch enough people, and eventually someone will say yes. That is not how it works. Private investors are not vending machines. They are people making decisions based on trust, credibility, and relationship. The number of pitches matters far less than the quality of the preparation behind each one.</p>
+<p class="body-text">The second misconception is that a great business idea sells itself. In my experience, the opposite is closer to the truth. Ideas are plentiful. What is rare is the combination of a credible business, well-structured documentation, and a founder who can communicate both clearly. That is what investors actually buy.</p>
+<p class="body-text" style="margin-top:6px;font-size:calc(8.5px * var(--bfs))">Most founders I have worked with could have closed their raise in half the time with the right structure in place from day one. That is exactly what TurnKey PPM provides.</p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:10px">Now that you understand why private placements work, the most important document you will produce in your raise is the PPM. That is where Chapter 2 begins.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/sales-module" target="_blank" class="cta-link">See if your raise is structured correctly</a></p>
+`,
+ takeaways:['Raise capital on your terms — not a bank\'s or VC\'s','Choose your investors, set your structure, keep control','Works for businesses of all sizes across every industry','Preparation is the single biggest factor in closing']},
+
+// 4 — CH 2
+{type:'interior', pageNum:3, chLabel:'Chapter 2', chTitle:'Decoding the PPM',
+ chSub:'How to Structure and Use the Private Placement Memorandum',
+ content:`
+<p class="body-text">The PPM is the document that makes your offering real. It is not just paperwork — it is the single most important thing you will produce in the entire capital-raising process.</p>
+<div class="section-head">What a PPM Actually Does</div>
+<div class="bullet">Informs — gives investors a complete picture of your business, terms, risks, and opportunity</div>
+<div class="bullet">Protects — proves in writing that you disclosed everything required by law</div>
+<div class="bullet">Organizes — forces you to get crystal clear on your own deal before you present it to anyone</div>
+<div class="section-head">The 10 Core Sections</div>
+<div class="bullet">Executive Summary &middot; Risk Factors &middot; Use of Proceeds</div>
+<div class="bullet">Management Team &middot; Financial Statements &middot; Terms of Offering</div>
+<div class="bullet">Legal Framework &middot; Subscription Agreement &middot; Investor Questionnaire &middot; Exit Strategy</div>
+<div class="pullquote">The PPM doesn&#39;t just make you compliant. It makes you credible. And credibility is what closes investors.</div>
+<div class="section-head">Inside Each Section</div>
+<p class="body-text">The Executive Summary is the first thing an investor reads. It needs to communicate the opportunity in two pages or less — what the business does, what the raise is for, what an investor receives, and why now. Think of it as the pitch before the pitch. Investors who read a weak executive summary rarely continue to the financial statements.</p>
+<p class="body-text">The Risk Factors section is one that founders instinctively want to minimize. That is exactly the wrong instinct. A thorough, honest risk disclosure does not hurt your raise — it strengthens it. Investors know every business has risks. What they are really reading for is whether you understand your own vulnerabilities. A founder who clearly articulates the risks and how they plan to manage them signals maturity and competence. A founder who glosses over them signals the opposite.</p>
+<div class="two-col" style="margin-top:10px">
+  <div class="two-col-item"><div class="tc-label" style="color:#e07070">Weak Disclosure</div><div class="tc-body">"The company faces general market risks common to businesses in its sector." Vague and boilerplate. Experienced investors see this and assume you have not thought through your vulnerabilities.</div></div>
+  <div class="two-col-item"><div class="tc-label" style="color:var(--gold)">Strong Disclosure</div><div class="tc-body">"Approximately 38% of revenue is concentrated in one customer. Loss of that customer would reduce revenue by $420,000. Management is developing three additional accounts to bring concentration below 20% within 18 months." Honest, specific, with a plan.</div></div>
+</div>
+<p class="body-text">The Management Team section is where many deals are won or lost before the financials are ever examined. Investors invest in people first. Your team section needs to make a compelling case for why the people running this business are uniquely qualified to execute. Titles are not enough. Specific experience, track record, and relevant accomplishments need to be present.</p>
+<p class="body-text">Use of Proceeds is where too many founders get vague. "General working capital" as the sole use of funds is a red flag. Investors want to see exactly how their money will be deployed — line by line. Expansion, hiring specific roles, equipment purchases, marketing spend — each line should have a number behind it and a rationale. Vague use-of-funds language communicates either a lack of planning or a lack of transparency. Neither inspires confidence.</p>
+<div class="section-head">Subscription Agreement and Investor Questionnaire</div>
+<p class="body-text">The Subscription Agreement is the legal contract between you and each investor. It outlines the terms of the investment, representations and warranties from both parties, and the mechanics of how the investment is made. This is where your securities attorney earns their fee — small errors can create serious legal exposure.</p>
+<p class="body-text">The Investor Questionnaire collects the information you need to verify each investor meets the accreditation requirements for your chosen exemption. Under 506(b) this is self-certification. Under 506(c) it requires third-party verification. In either case, having it on file is essential for demonstrating compliance if the SEC ever reviews your offering.</p>
+<div class="section-head">Reg D in Practice</div>
+<p class="body-text">Once you launch a Reg D offering, you are required to file a Form D with the SEC within 15 days. Many states also require Blue Sky filings — state-level securities registrations that vary in complexity and cost. Your securities attorney handles this, but you need to understand that the compliance obligations do not end when the PPM is drafted. They continue through the life of the offering.</p>
+<p class="body-text" style="margin-top:6px;font-size:calc(8.5px * var(--bfs))">Most founders try to draft this themselves or use a generic template. One compliance mistake can invalidate your entire offering. At TurnKey PPM, we make sure every document is built correctly from the start.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/ppm-review" target="_blank" class="cta-link">Get your PPM reviewed by our team</a></p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:4px">A strong PPM tells your story compliantly. But it is only as credible as the financial data behind it. Chapter 3 covers how to make your numbers investor-ready.</p>
+`,
+ takeaways:['Ten core sections — do not skip any','Rule 506(b): accredited + up to 35 non-accredited, no public ads','Rule 506(c): accredited only, public advertising allowed','Always have a securities attorney review before distribution']},
+
+// 5 — CH 3
+{type:'interior', pageNum:4, chLabel:'Chapter 3', chTitle:'Investor-Ready Financials',
+ chSub:'How to Present the Numbers Investors Believe In',
+ content:`
+<p class="body-text">Your story gets investors interested. Your financials get them committed. If your numbers are not clean, current, and credible, it does not matter how good your pitch is.</p>
+<div class="section-head">The Three Documents You Need</div>
+<div class="bullet">Profit and Loss Statement — shows whether your business is making money and how efficiently</div>
+<div class="bullet">Balance Sheet — what you own, what you owe, what is left for investors</div>
+<div class="bullet">Cash Flow Statement — the actual movement of money. Profitable companies still go out of business for ignoring this</div>
+<div class="pullquote">Show a conservative and a base scenario. It tells investors you have thought about what could go wrong — that builds more trust than a hockey-stick projection ever will.</div>
+<div class="section-head">Use of Funds</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Break it down line by line: expansion, marketing, working capital, contingency reserve. Vague use-of-funds language kills deals. Investors need to know exactly where their money is going.</p>
+<div class="section-head">What Investor-Ready Actually Means</div>
+<p class="body-text">There is a significant difference between financials that are accurate and financials that are investor-ready. Accurate means the numbers are correct. Investor-ready means they are presented in a way that allows a sophisticated investor to quickly assess risk, return potential, and operational health. Most business owners have the former. Very few have the latter before they start working with advisors who understand what investors actually look at.</p>
+<p class="body-text"><p class="body-text">Consider two founders presenting to the same investor. Founder A hands over a QuickBooks printout â numbers accurate, but unstandardized and uncommented. Founder B presents a clean package: a three-year P&amp;L with year-over-year variance, a balance sheet with receivables aging, a cash flow statement, and a pro-forma for 36 months under conservative and base-case assumptions. Both have the same underlying business. Founder B closes investors in weeks. Founder A is still waiting for callbacks.</p>
+<p class="body-text">An investor reviewing your financials is asking a series of specific questions. Is revenue growing, and if so, why? Are margins sustainable, or being compressed as the business scales? What does the cash conversion cycle look like? Are there significant concentrations of revenue in one customer or one product? Your financials need to answer these questions directly — not leave them to interpretation.</p>
+<div class="section-head">Projections Investors Will Believe</div>
+<p class="body-text">The most common financial mistake I see from founders is projections that look like a hockey stick — flat or declining for a year or two, then an almost vertical upward line once the capital is deployed. Every sophisticated investor has seen this chart a thousand times. It communicates one thing: that you built the projection backward from a target number rather than forward from defensible assumptions.</p>
+<p class="body-text">Credible projections are built from the bottom up. How many units can you sell in each channel, given your current distribution capacity and a reasonable assumption about market penetration? What does each incremental hire enable, and at what cost? How does gross margin evolve as volume increases? When you can walk an investor through your model and justify every line item, the numbers become believable — not just aspirational.</p>
+<div class="section-head">The Cap Table</div>
+<p class="body-text">The capitalization table shows who owns what percentage of the company and on what terms. Investors review it to understand the ownership structure, calculate their dilution post-closing, and assess whether existing ownership creates any governance issues. A messy or disorganized cap table is a red flag — it suggests either poor financial management or undisclosed complications. Clean it up before you show it to anyone.</p>
+<div class="section-head">Working With a CPA</div>
+<p class="body-text">Your financial statements should be reviewed or prepared by a licensed CPA before distribution to investors. Self-prepared statements, even when accurate, carry a credibility penalty that is difficult to overcome. Third-party verification signals that the numbers have been independently examined. It is a small cost relative to the capital you are trying to raise, and it removes one of the most common investor objections before it is ever raised.</p>
+<p class="body-text" style="margin-top:6px;font-size:calc(8.5px * var(--bfs))">Getting financials investor-ready is where most founders get stuck. Our team works through this with every client so no number raises a red flag before a critical conversation.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/strategy-call" target="_blank" class="cta-link">Get your financials investor-ready</a></p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:4px">With legal and financial foundations in place, the next challenge is making investors aware of the opportunity. Chapter 4 covers the Marketing Pillar.</p>
+`,
+ takeaways:['P&L, Balance Sheet, and Cash Flow are non-negotiable','Project conservatively and explain every assumption','Every dollar raised must have a defined purpose','Verify financial statements with a CPA before distribution']},
+
+// 6 — CH 4  REVISED MARKETING PILLAR
+{type:'interior', pageNum:5, chLabel:'Chapter 4', chTitle:'The Marketing Pillar',
+ chSub:'Organizing and Converting Relationships Into Committed Capital',
+ content:`
+<p class="body-text">Most founders think marketing means visibility — ads, social media, press releases. For a capital raise, that thinking will cost you time you do not have. Your best investors are not strangers. They are already in your network. The goal of marketing here is not to find new people. It is to organize the ones you already know and move them toward a commitment.</p>
+<div class="section-head">The Three Things We Build for Every Client</div>
+<div class="bullet">Fundraising Website — a dedicated, professional page built for your raise. Not your company site. A focused investor-facing presence that establishes credibility before any conversation begins</div>
+<div class="bullet">Zoho CRM Pipeline — every contact in your network loaded, categorized, and tracked from first outreach through to a signed commitment. Nothing falls through the cracks</div>
+<div class="bullet">Structured Follow-Up System — a 21-day email and phone sequence written for every stage of the conversation, personalized by investor type, and ready to deploy on day one</div>
+<div class="pullquote">Capital raising is a relationship business. The investors who will fund your raise already know you. The missing piece is the system to organize those relationships and convert them into commitments.</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">In our experience at TurnKey PPM, founders who work a structured CRM pipeline close their raises <strong>40 to 60 percent faster</strong> than those managing investor relationships through email threads and memory. The difference is not effort â it is visibility. When every contact is tracked, every follow-up is scheduled, and every stage is clearly labeled, promising conversations do not quietly die because nobody followed up on day twelve.</p>
+<div class="section-head">Why a Dedicated Fundraising Website Matters</div>
+<p class="body-text">Your company website is built to attract customers. It talks about your products, your services, and your value proposition in the market. An investor-facing website is built for an entirely different audience with entirely different questions. Investors want to understand the opportunity, the terms, the team, and the exit. They want to feel they are looking at a credible, well-organized offering — not a company that scrambled to put a raise together last month.</p>
+<p class="body-text">A dedicated fundraising website separates the two audiences. When a customer lands on your investor page, it signals ambition and scale. When an investor lands on it, it signals seriousness and preparation.</p>
+<p class="body-text">Here is what this looks like in practice. One of our clients — a commercial real estate developer in Texas — spent the first two months of his raise directing interested contacts to his company website. The site was well-built. It showed properties, talked about construction timelines, and had a “Book a Tour” button. Investors landed on it, found nothing that spoke to them, and quietly moved on. Within two weeks of launching a dedicated investor page — one that led with the investment thesis, the terms, the team credentials, and a clear next step — his meeting-to-conversation conversion rate more than doubled. Same contacts. Same deal. Different front door.</p>
+<div class="section-head">The CRM Pipeline in Practice</div>
+<p class="body-text">Most founders manage their investor pipeline in a spreadsheet, a notebook, or worse — in their head. That is how promising conversations fall through the cracks, how follow-ups get missed, and how deals that were close to closing quietly die because no one picked up the phone on day 14. A properly configured CRM turns your investor pipeline into a managed process.</p>
+<p class="body-text">We configure every client&#39;s CRM with specific pipeline stages: Cold Contact, Initial Outreach Sent, First Response, Meeting Scheduled, Materials Sent, Under Consideration, Committed, and Closed. Every investor lives at a specific stage. Every scheduled follow-up has a date. Every note from every conversation is logged. You can see at a glance exactly where your raise stands on any given day — and exactly who needs attention today.</p>
+<div class="section-head">The 21-Day Follow-Up Sequence</div>
+<p class="body-text">The most important thing I can tell you about investor follow-up is this: most deals close between the fifth and eighth contact. Not the first. Not the second. Between the fifth and the eighth. Most founders give up after two attempts. That is where raises go to die — not in the first conversation, but in the silence that follows it.</p>
+<p class="body-text">The 21-day sequence we build for clients covers every stage of the investor conversation with specific messaging for each stage. Day one is a warm introduction. Day three is a value-add touchpoint — a piece of relevant information that demonstrates you are thinking about the investor&#39;s interests, not just your own. Day seven is a gentle check-in. Day fourteen is a direct ask for a decision. Day twenty-one is a final follow-up that leaves the door open without pressure. Each message is personalized by investor type and designed to move the conversation one step forward.</p>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">This is exactly what we build for every client at TurnKey PPM. Most founders try to piece this together themselves — and lose months of momentum getting stuck on tools, messaging, and setup.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/marketing-module" target="_blank" class="cta-link">See the full marketing system we build for you</a></p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:4px">Marketing fills your pipeline with interested people. Sales is what converts interested into committed. Chapter 5 covers how that happens.</p>
+`,
+ takeaways:['Your investors already exist — in your network, not in an ad campaign','A dedicated fundraising website builds credibility before the first call','The CRM keeps every investor organized and tracked to commitment','The 21-day follow-up sequence is what actually closes investments']},
+
+// 7 — CH 5  REVISED SALES PILLAR
+{type:'interior', pageNum:6, chLabel:'Chapter 5', chTitle:'The Sales Pillar',
+ chSub:'Guiding Investors From Interest to Commitment',
+ content:`
+<p class="body-text">Marketing creates interest. Sales converts it. The gap between those two things is where most raises quietly collapse — not because the opportunity was wrong, but because there was no defined process for what to do after the first conversation.</p>
+<div class="section-head">Every Investor Conversation Has Four Parts</div>
+<div class="bullet">Open — set the right tone, introduce the opportunity clearly, and end with a defined next step so the conversation never drops into silence</div>
+<div class="bullet">Read Intent — listen for what the investor is actually telling you. Hesitation, enthusiasm, and questions each point to a specific next action</div>
+<div class="bullet">Handle Objections — meet every concern with calm, prepared clarity. Most objections are requests for more information, not a no</div>
+<div class="bullet">Ask for the Commitment — directly, confidently, and at the right moment. Closing is not pressure. It is clarity, structure, and timing</div>
+<div class="pullquote">Most raises fail not in due diligence — but in the conversation. The investors were interested. The deal made sense. Nobody knew how to guide the discussion toward a decision. Marketing opened the door. Nobody walked through it.</div>
+<div class="section-head">Opening a Call the Right Way</div>
+<p class="body-text">The opening of an investor conversation sets the tone for everything that follows. Start with connection, not pitch. Ask a question that signals you have done your research — something about the investor&#39;s background or interests that demonstrates you are treating them as an individual, not as an entry in a spreadsheet. Spend the first few minutes building rapport before you ever mention the raise. Then transition clearly: "I wanted to share something I&#39;m working on that I think will interest you based on what you&#39;ve told me about your investment priorities." From there, present the opportunity in three sentences or less before opening the floor to questions.</p>
+<p class="body-text">The goal of the opening is not to close. It is to earn the right to continue the conversation. If the investor is engaged and asking questions, you have done your job in the first five minutes.</p>
+<div class="section-head">Reading What Investors Are Actually Telling You</div>
+<p class="body-text">Investors rarely say exactly what they mean in the first conversation. A question about your exit strategy is not just curiosity — it is a signal that they are already imagining themselves in the deal. A question about your team&#39;s experience means they have concerns about execution. A vague "I&#39;ll think about it" often means they are interested but need more information before they can say yes. Reading these signals accurately changes how you respond and what next step you propose.</p>
+<div class="section-head">The Five Most Common Objections</div>
+<div class="two-col" style="margin-top:6px;margin-bottom:10px">
+  <div class="two-col-item"><div class="tc-label" style="color:#e07070">Weak Response</div><div class="tc-body">Investor: "I&#39;m not sure about the timing." Founder: "Oh â yeah, no pressure. Just let me know." The conversation ends. The deal dies. The founder assumed the investor was not interested and never followed up.</div></div>
+  <div class="two-col-item"><div class="tc-label" style="color:var(--gold)">Strong Response</div><div class="tc-body">Investor: "I&#39;m not sure about the timing." Founder: "That&#39;s fair â can I ask, is it the timing of the raise, or the timing in your portfolio right now?" One question separates soft hesitation from a real concern. Real concerns can be addressed.</div></div>
+</div>
+<p class="body-text">"I don&#39;t have the liquidity right now" — This is often timing, not a no. Ask: "If timing were not an issue, is this the type of opportunity you would want to be part of?" If yes, get a follow-up date scheduled.</p>
+<p class="body-text">"I don&#39;t know your industry well enough" — Reframe the investment thesis around what they do know. If they invest in real estate, focus on the asset-backed nature of the deal. If they understand consumer businesses, focus on market size and traction.</p>
+<p class="body-text">"What happens if things go wrong?" — This is your opportunity to demonstrate maturity. Walk through your contingency plans, your risk disclosures in the PPM, and how you have managed challenges in the past. Confidence in a hard conversation builds more trust than any projection ever will.</p>
+<p class="body-text">"I need to talk to my financial advisor" — Encourage it. Offer to be available for a joint call. Investors who bring in advisors are often serious buyers who need one more layer of validation.</p>
+<p class="body-text">"The terms aren&#39;t quite right for me" — This opens a negotiation, not a rejection. Ask what terms would work and whether there is a version of this deal that makes sense for them. Sometimes minor structural adjustments unlock a commitment.</p>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">At TurnKey PPM, we give every client a full conversation framework, objection handling guide, and closing scripts for every stage — so you never walk into an investor call unprepared.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/sales-module" target="_blank" class="cta-link">Get our investor conversation framework and closing scripts</a></p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:4px">You now have the four pillars. The next question is how to sequence them so everything is ready before the first investor conversation. Chapter 6 covers the roadmap.</p>
+`,
+ takeaways:['Structure every call: Open, Read Intent, Handle Objections, Close','Objections are requests for clarity — not a no','Follow-up wins deals. Most investors commit between contact 5 and 8','Never end a call without a defined next step agreed upon']},
+
+// 8 — CH 6
+{type:'interior', pageNum:7, chLabel:'Chapter 6', chTitle:'The Investor-Ready Roadmap',
+ chSub:'How to Turn Preparation Into Predictable Capital Success',
+ content:`
+<p class="body-text">Most people take twice as long as they need to because they work on the wrong things in the wrong order. This roadmap fixes that. Follow it and you will avoid the most common mistakes that cost founders months of wasted time and missed closes.</p>
+<div class="stage-row"><div class="stage-num">1</div><div class="stage-content"><div class="stage-title">Legal Foundation (Weeks 1-3)</div><div class="stage-desc">PPM, subscription agreement, investor questionnaire in place first</div></div></div>
+<div class="stage-row"><div class="stage-num">2</div><div class="stage-content"><div class="stage-title">Financial Preparation (Weeks 2-4)</div><div class="stage-desc">Clean P&amp;L, balance sheet, cash flow, pro-forma, use of funds</div></div></div>
+<div class="stage-row"><div class="stage-num">3</div><div class="stage-content"><div class="stage-title">Marketing Setup (Weeks 3-5)</div><div class="stage-desc">Fundraising website, CRM pipeline, follow-up system configured</div></div></div>
+<div class="stage-row"><div class="stage-num">4</div><div class="stage-content"><div class="stage-title">Investor Identification (Week 4)</div><div class="stage-desc">Map your warm network — inner circle outward, ranked by potential</div></div></div>
+<div class="stage-row"><div class="stage-num">5</div><div class="stage-content"><div class="stage-title">Outreach and Conversations (Weeks 5-12)</div><div class="stage-desc">Every call is an opening, not a close. Build the relationship first</div></div></div>
+<div class="stage-row"><div class="stage-num">6</div><div class="stage-content"><div class="stage-title">Follow-Up and Closing (Weeks 6-16)</div><div class="stage-desc">Execute the sequence, handle objections, get documents signed</div></div></div>
+<div class="section-head">Why Sequence Matters As Much As Substance</div>
+<p class="body-text">I cannot tell you how many founders have come to me after spending three months in investor conversations, only to discover that their PPM was not complete, their financials had not been reviewed by a CPA, or their subscription agreement had a clause that created legal exposure. Every one of those conversations was potentially wasted because the foundation was not in place before the outreach began.</p>
+<p class="body-text">Investors talk to each other. Word travels fast in the investor community. If you approach someone before your documentation is complete and they pass the information along — and then another investor hears about the same deal six months later with a messy history attached — that second investor is already skeptical before you open your mouth. Do the legal and financial work first. Then start the conversations.</p>
+<div class="section-head">What Each Stage Looks Like in Practice</div>
+<p class="body-text">Weeks 1 through 3 are about foundation. Your securities attorney drafts the PPM. Your CPA reviews the financials. Your marketing partner builds the investor website and configures the CRM. By the end of week 3, you should have a complete documentation package and a fully loaded investor pipeline — every warm contact categorized and ready for outreach.</p>
+<p class="body-text">Weeks 4 and 5 are about identification and preparation. You map your network systematically — starting with the people who know you best and working outward. You rank contacts by investment capacity and relationship warmth. You write initial outreach messages. You prepare for first calls. You are not yet in conversations. You are getting ready to be in them. The difference matters.</p>
+<p class="body-text">Weeks 5 through 12 are where the work happens. First outreach goes out. First responses come in. Meetings get scheduled. Materials get sent. The CRM tracks every investor at the right stage and triggers the right follow-up at the right time. By week 12, you should have a clear picture of which investors are progressing toward commitment and which have stalled.</p>
+<p class="body-text">Weeks 6 through 16 overlap with outreach because follow-up and new outreach run in parallel. As you continue reaching new contacts, you are simultaneously executing the follow-up sequence on earlier conversations. Closing happens in this window — not all at once, but one by one, as each investor completes their process and is ready to sign.</p>
+<div class="section-head">Common Timeline Pitfalls to Avoid</div>
+<p class="body-text">The most frequent mistake founders make is starting investor conversations before the legal foundation is in place. This seems harmless — you are just "testing the waters" — but it creates real risk. Once you have had substantive conversations about an offering, the SEC considers those conversations part of the offering itself. If the offering is later found to have a defect, those early conversations are part of the evidentiary record. Do not start any investor conversation, even an informal one, until your PPM and subscription agreement are finalized and reviewed by a securities attorney.</p>
+<p class="body-text">The second most common mistake is treating the roadmap as a strict sequence rather than an overlapping system. Legal work, financial preparation, and marketing setup should run simultaneously in weeks 1 through 5, each team executing in parallel. The moment you finish one and wait for the next is wasted momentum. Experienced capital raisers run all three workstreams at once, consolidating the results by week 5 into a single investor-ready package that can go live immediately.</p>
+<p class="body-text">A third pitfall is failing to set a hard closing date at the outset. A raise without a deadline is a raise that never closes. Set a target date for the first close — typically 90 to 120 days from the date of your first outreach — and communicate it to investors early. Scarcity and urgency are not manipulative tools; they are honest signals about a real timeline. Most investors need external deadlines to move from "interested" to "committed." Give them one.</p>
+<p class="body-text" style="margin-top:8px;text-align:center;font-size:calc(8.5px * var(--bfs))"><a href="https://turnkeyppm.com/strategy-call" target="_blank" class="cta-link">Get a custom roadmap built for your raise</a></p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:4px">The roadmap gives you the sequence. What it cannot give you is the feel of the first real investor conversation. Chapter 7 is about exactly that.</p>
+`,
+ takeaways:['Working in the wrong order is the most common reason raises fail','Legal first, financial second, marketing third, then outreach','Profile your investors before you reach out','The roadmap creates momentum — and momentum closes deals']},
+
+// 9 — CH 7
+{type:'interior', pageNum:8, chLabel:'Chapter 7', chTitle:'Raising Your First Round',
+ chSub:'How to Execute Your First Raise With Confidence',
+ content:`
+<p class="body-text">The first raise is the hardest — not because the deal is not good enough, but because you have not done it before. What matters is that you follow a system, not that you figure it out from scratch under the pressure of real investor conversations.</p>
+<div class="section-head">Start Close to Home</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Your first investors are almost always people who already know you. Family. Friends. Business associates. Do not be embarrassed by this. Every successful raise starts with a warm conversation, not a cold pitch to a stranger.</p>
+<div class="pullquote">100 conversations. 10 serious prospects. 1 committed investor. That is the math. Not glamorous — but real, and it works every time.</div>
+<div class="section-head">When Someone Says No</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Ask one question: what would make this a yes for you? A no today is not a no forever. Stay professional, leave every door open, and ask for a referral. The person who does not invest often knows someone who will.</p>
+<div class="section-head">Mapping Your Network</div>
+<p class="body-text">Before you make a single outreach call, spend a full day mapping your network. Start with three concentric circles. The inner circle is people who trust you unconditionally — family, longtime friends, close business partners. The middle circle is people who know you well and respect what you have built — former colleagues, current clients, industry contacts. The outer circle is people who know of you or have met you but do not know you well.</p>
+<p class="body-text">For each person in your inner and middle circles, write down their estimated investment capacity, their relevant investment experience, and the strength of the relationship. You are not ranking people by wealth alone. You are identifying who has both the capacity to invest and the trust in you required to commit. Those two factors together determine who gets your earliest calls.</p>
+<div class="section-head">The First Conversation</div>
+<p class="body-text">The first investor conversation should not be a pitch. It should be a conversation. Call your contact, check in, and then transition naturally: "I have been putting together something I wanted to run by you before I take it wider. I trust your judgment and I think you might find it interesting." From there, let their questions drive the discussion. Your job in the first call is to generate enough interest that they agree to review the materials. That is the only close you need at this stage.</p>
+<div class="section-head">Building Momentum</div>
+<p class="body-text">Momentum in a capital raise is real. The first commitment is the hardest. The second comes faster. By the fourth or fifth, investors are calling you. This is because private investors watch each other. When a respected member of your network commits, that commitment is social proof for everyone else. That is why starting with your highest-trust contacts is not just strategic — it is the mechanism that makes everything else work.</p>
+<p class="body-text">Document every conversation. Log every contact. Track every follow-up date. A capital raise is a project with moving pieces across dozens of relationships simultaneously. Without a system, things fall through the cracks. With a system, you maintain momentum and nothing gets lost.</p>
+<div class="section-head">Case Study: The Raise That Stalled â Then Closed in 14 Weeks</div>
+<p class="body-text">Marcus ran a regional HVAC services company in the Southeast â $2.1 million in annual revenue, profitable for eleven consecutive years, with a clear opportunity to expand into two adjacent markets. He needed $800,000. The deal made sense on paper. His first attempt lasted four months and raised zero dollars.</p>
+<p class="body-text"><strong>What went wrong:</strong> Marcus raised capital the way most people instinctively do â with relationships and enthusiasm, but without infrastructure. He mentioned the opportunity over golf and dinner. He sent informal emails. People expressed interest. Nobody committed. He had no PPM, no subscription agreement, no investor website, and no follow-up system. When one interested contact finally asked for "the investment document," Marcus did not have one ready.</p>
+<p class="body-text">Word spread quietly that the deal was informal. Two of his most promising contacts stopped returning calls. One told him directly: "I like you and I trust you â but I cannot wire $150,000 without a proper investment document." The raise stalled.</p>
+<div class="pullquote">The business was not the problem. The absence of a system was the problem.</div>
+<p class="body-text"><strong>The reset:</strong> At the four-month mark, Marcus engaged TurnKey PPM. In five weeks, we built his complete system: a Reg D-compliant PPM and subscription agreement, a dedicated investor website, a CRM loaded with 52 contacts ranked by relationship strength and investment capacity, and a 21-day follow-up sequence calibrated for each stage of the investor conversation. He practiced his opening script until it felt natural. He prepared written responses to the twelve most common objections for deals of his type. Then he re-engaged his network â this time with everything in place.</p>
+<p class="body-text"><strong>The result:</strong> Marcus closed <strong>$820,000 from 9 investors in 14 weeks</strong>. Three of those investors came through direct referrals made by earlier investors in the raise. Two have already told him to expect their participation in his next round.</p>
+<p class="body-text">The business did not change. The deal did not change. The system did.</p>
+<div class="section-head">The Art of Following Up</div>
+<p class="body-text">Most closes happen not on the first call, but on the fourth or fifth follow-up. Investors are busy. They have competing priorities. They are not ignoring you — they are managing their own lives. The founders who understand this are relentless without being aggressive. They follow a structured sequence: a call to introduce the opportunity, a follow-up email with the materials, a check-in five days later, another touchpoint at two weeks, and so on. Each contact is brief, professional, and adds value.</p>
+<p class="body-text">The single most important rule in follow-up is to always have a reason for the next contact. Do not call and say "just checking in." Call and say "I wanted to share an update on the deal" or "I saw something that reminded me of a question you asked." Give the investor a reason to take the call, and give yourself a reason to make it. Structure beats spontaneity every time in investor follow-up.</p>
+<div class="section-head">Managing Multiple Conversations at Once</div>
+<p class="body-text">Once your raise is in motion, you will have five to fifteen active investor conversations happening simultaneously at different stages. Some contacts are hearing about the opportunity for the first time. Others are reviewing materials. Others are in active negotiation about terms. The only way to manage this without losing track is a reliable CRM. Every investor gets a stage label. Every follow-up gets a logged date. Every conversation gets a note. The CRM does not replace the relationship — it protects it by making sure no one falls through the cracks.</p>
+<p class="body-text" style="margin-top:6px;font-size:calc(8.5px * var(--bfs))">Most first-time founders stumble because they have no system to stay organized and no scripts when a conversation gets difficult. That is exactly what we solve at TurnKey PPM.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/strategy-call" target="_blank" class="cta-link">Book a call before your first investor conversation</a></p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:4px">Your first raise will test every skill in this chapter. It will also reveal which parts of the process you cannot navigate alone. That is what Chapter 8 is about.</p>
+`,
+ takeaways:['First raise builds the foundation for every raise after it','Start with your inner circle — warm relationships close faster','100 conversations, 10 prospects, 1 close — volume matters','A no today is not a no forever — always ask for a referral']},
+
+// 10 — CH 8
+{type:'interior', pageNum:9, chLabel:'Chapter 8', chTitle:'Working With Professionals',
+ chSub:'Building Your Capital Team',
+ content:`
+<p class="body-text">The smartest people in any room are usually the ones who know what they do not know. Nobody is an expert in securities law, accounting, marketing, and investor sales all at once. Build the right team early — it will save you time, money, and deals you cannot afford to lose.</p>
+<div class="two-col">
+  <div class="two-col-item"><div class="tc-label">Securities Attorney</div><div class="tc-body">PPM review, Reg D exemptions, Form D and Blue Sky filings. Not optional.</div></div>
+  <div class="two-col-item"><div class="tc-label">CPA / Advisor</div><div class="tc-body">Clean financials, validated projections, third-party credibility for investors.</div></div>
+  <div class="two-col-item"><div class="tc-label">Marketing Partner</div><div class="tc-body">Fundraising website, CRM pipeline, follow-up system. Materials must match the quality of the deal.</div></div>
+  <div class="two-col-item"><div class="tc-label">Sales and Closing Support</div><div class="tc-body">Conversation framework, objection handling, closing scripts. This is what TurnKey PPM delivers.</div></div>
+</div>
+<div class="pullquote">The founders who build the right support team raise money faster, with less stress, and with far fewer costly mistakes.</div>
+<div class="section-head">What to Look For in a Securities Attorney</div>
+<p class="body-text">Not every attorney who says they handle securities work has meaningful experience with Regulation D offerings. Ask specifically how many Reg D offerings they have structured in the last two years. Ask whether they have handled both 506(b) and 506(c) exemptions. Ask for references from founders in similar industries. A general corporate attorney who dabbles in securities is not the same as a specialist who does this work daily.</p>
+<p class="body-text">Beyond experience, look for communication. Your securities attorney needs to be reachable, responsive, and capable of explaining complex compliance requirements in plain language. A brilliant attorney who takes three days to return a call during an active raise is worse than a good attorney who picks up the phone.</p>
+<div class="section-head">The Cost of Going Without Professionals</div>
+<p class="body-text">I have seen founders try to save money by drafting their own PPM from a template downloaded off the internet. In every case, this created problems. A single compliance error in a private placement can expose you to SEC action, investor lawsuits, and in serious cases, criminal liability. The cost of professional documentation is a fraction of the cost of defending a securities violation.</p>
+<p class="body-text">The same logic applies to the marketing and sales side. Founders who try to build their own fundraising materials, write their own follow-up sequences, and manage their own CRM pipelines consistently take two to three times longer to close their raises than those who work with a specialized partner. The cost of that lost time — in delayed capital, momentum, and opportunity cost — almost always exceeds what the professional support would have cost.</p>
+<div class="section-head">How the Team Works Together</div>
+<p class="body-text">Think of your capital raising team as four interlocking functions. Your securities attorney creates the legal foundation. Your CPA validates the financial story. Your marketing partner builds the infrastructure and materials. Your sales and closing advisor equips you for every investor conversation from the first call through the signed subscription agreement. Each function depends on the others. A strong legal package with weak financials does not close. Strong financials with weak marketing materials do not generate enough conversations to close. The system works because all four pillars work together.</p>
+<div class="section-head">Vetting Your Marketing Partner</div>
+<p class="body-text">The marketing partner you choose for a capital raise is not an ordinary marketing agency. This is a specialized function that requires specific expertise in fundraising communications, investor psychology, and regulatory boundaries. Before you hire anyone, ask to see examples of fundraising websites they have built. Ask how many raises they have supported and what the outcomes were. Ask whether their team understands what can and cannot be said in investor-facing materials under Regulation D.</p>
+<p class="body-text">A general digital marketing agency that does not understand Reg D restrictions can inadvertently create compliance problems. Marketing materials that make performance guarantees, that imply certain returns, or that fail to include required disclaimers can expose your entire offering to legal challenge. Your marketing partner must understand the compliance boundaries as well as the investor audience.</p>
+<div class="section-head">Red Flags to Watch For When Building Your Team</div>
+<p class="body-text">Be cautious of any professional who guarantees specific outcomes — an attorney who guarantees no SEC scrutiny, a marketing partner who guarantees a certain number of investor meetings, or an advisor who guarantees a close within a certain time frame. Professional support can dramatically improve your odds, but no one can guarantee outcomes in a private placement. Those who do are either inexperienced or not being truthful.</p>
+<p class="body-text">Also be cautious of professionals who discourage you from seeking second opinions. A trustworthy attorney, CPA, or partner will welcome the validation. The ones who resist outside review often have something to hide. Build your team with professionals who are confident enough in their work to welcome scrutiny, because your investors will certainly apply their own.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/strategy-call" target="_blank" class="cta-link">Work with the TurnKey PPM team</a></p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:4px">With the right team in place, the next challenge is understanding what is actually happening in the mind of the investor across the table. Chapter 9 covers that.</p>
+`,
+ takeaways:['Four professionals: attorney, CPA, marketing partner, closing advisor','One compliance mistake can cost more than the entire raise','Professional materials signal a professional deal','TurnKey PPM covers the marketing and sales pillars in one system']},
+
+// 11 — CH 9
+{type:'interior', pageNum:10, chLabel:'Chapter 9', chTitle:'Investor Psychology',
+ chSub:'How Investors Think and Decide',
+ content:`
+<p class="body-text">Every investor you will ever speak to runs the same invisible calculation. Before they look at a single projection, before they open the PPM, before they ask a question about the exit strategy — they are deciding whether they trust you. The spreadsheet comes second. The person comes first. Understanding this changes every conversation you will ever have.</p>
+<div class="section-head">5 Questions Every Investor Is Really Asking</div>
+<div class="bullet">Can I trust this person?</div>
+<div class="bullet">Does this opportunity make financial sense?</div>
+<div class="bullet">What are the risks — and is this person being honest about them?</div>
+<div class="bullet">How and when do I get my money back?</div>
+<div class="bullet">Why this deal over every other option available to me right now?</div>
+<div class="pullquote">Emotion opens the door. Logic walks through it. Tell a story that connects — then back it up with numbers that make it real.</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Research on angel investor decision-making consistently finds that the founding team is the single most weighted factor — ahead of business model, market size, and financial projections. In one widely cited study of over 3,000 angel investment decisions, team quality was the primary driver of commitment for more than <strong>60% of investors</strong>. The numbers matter. The person presenting them matters more.</p>
+<div class="section-head">Building Trust Before the First Meeting</div>
+<p class="body-text">Trust does not begin with the first call. It begins with what an investor sees before you ever speak to them. Your fundraising website, the quality of your executive summary, the professionalism of your initial outreach — all of these create an impression before a single word is exchanged. That impression either opens the door or closes it.</p>
+<p class="body-text">Here is what this looks like in practice. Two founders approach the same investor. The first sends a cold email with a pitch deck and a subject line reading "Investment Opportunity â 22% Projected IRR." The second sends a personal note referencing a conversation they had through a mutual contact six months earlier, mentions a recent development relevant to the investor&#39;s background, and asks for fifteen minutes to share something they believe will be genuinely interesting. The first email gets archived unread. The second gets a same-day reply. Same deal quality. Entirely different approach.
+<p class="body-text">Before a serious investor commits, they will often ask around about your reputation. This is why your track record — even in unrelated businesses or roles — matters so much. If you have built and sold a company before, that belongs in your materials. If you have successfully managed significant P&amp;L responsibility, that belongs there too. Investors are looking for evidence that you have demonstrated the judgment and execution capacity this raise requires.</p>
+<div class="section-head">Addressing Each Question in Your Materials</div>
+<p class="body-text">Can I trust this person — is answered by your biography, your track record, your references, and the professionalism of everything you put in front of them. A sloppy PPM tells investors you are not detail-oriented. A clean, well-organized one tells them you are. The materials themselves are a proxy for how you will run the business.</p>
+<p class="body-text">Does this make financial sense — requires your projections to be defensible, your use of proceeds to be specific, and your return scenario to be clearly articulated. Do not assume investors will do the math themselves. Walk them through the expected return in straightforward language — what their investment would be worth at exit under conservative, base, and optimistic scenarios.</p>
+<p class="body-text">Is this person honest about risks — is where most founders fall short. The instinct is to minimize risks. The right approach is to name them clearly and explain how you are mitigating each one. Investors who have been in deals gone wrong are specifically looking for intellectual honesty. Founders who acknowledge their vulnerabilities are far more credible than those who present an unblemished picture.</p>
+<p class="body-text">How and when do I get my money back — must be answered in specific terms. Your exit strategy needs to outline realistic scenarios with time horizons. "We plan to exit in three to five years" is not sufficient. "We are building toward an acquisition in the $15 to $20 million range based on comparable transactions in our market, estimated timeline 3 to 4 years" is a real answer.</p>
+<p class="body-text">Why this deal — is where your unique position in the market, your competitive advantages, and your timing argument need to come through clearly. Every investor you speak to has other options. Your job is to make a compelling case for why this opportunity, at this moment, with this team, is the one they should choose.</p>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">When you understand what investors are actually asking, every conversation becomes more natural and more productive. At TurnKey PPM, we help clients build answers to all five questions into their materials and scripts before the first call.</p>
+
+<div class="section-head">Preparing for the Hard Questions</div>
+<p class="body-text">Every investor will eventually ask some version of the same difficult questions: What is the worst-case scenario? What happens if revenue projections miss by 30 percent? What is your exit strategy, and over what timeline? These questions are not attacks — they are the investor doing their job. The founders who handle them well are the ones who have thought through the answers before the call, not during it.</p>
+<p class="body-text">Prepare written responses to the ten most challenging questions your offering might generate. Practice them until the answers flow naturally. When an investor asks the hard question and you respond with calm clarity — with specific numbers, a thoughtful contingency plan, and an honest acknowledgment of risk — you do not just answer the question. You demonstrate exactly the kind of judgment and preparedness that makes someone want to write a check.</p>
+<p class="body-text">There is a common misconception that admitting risk in an investor conversation weakens your position. The opposite is true. Investors are sophisticated enough to know that every deal has risk. A founder who presents a deal as risk-free is not being credible — they are being naive or dishonest. A founder who names the risks clearly, explains the mitigation strategies, and shows that they have stress-tested the business model earns the kind of trust that closes commitments.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/sales-module" target="_blank" class="cta-link">Build your investor conversation framework</a></p>
+`,
+ takeaways:['Investors make emotional decisions and use logic to justify them','Address all 5 unspoken questions in every conversation','Build the relationship before you pitch the numbers','Stay calm under pressure — it signals how you handle hard moments']},
+
+// 12 — CH 10
+{type:'interior', pageNum:11, chLabel:'Chapter 10', chTitle:'Managing Your Offering',
+ chSub:'Keeping Investors Informed and Compliant After You Close',
+ content:`
+<p class="body-text">Closing an investor is not the end of the relationship — it is the beginning of it. The way you manage investors after they are in determines whether they stay, refer others, and invest in your next raise. This is where long-term capital relationships are built or broken.</p>
+<div class="section-head">Your Communication Rhythm</div>
+<div class="bullet">Monthly update — 3 highlights, 1 challenge, what comes next</div>
+<div class="bullet">Quarterly report — financial summary, milestone update, open Q&amp;A</div>
+<div class="bullet">Annual report — full year summary, distribution status, forward plan</div>
+<div class="bullet">Immediate notification — any material change, good or bad, as soon as it happens</div>
+<div class="pullquote">Investors can handle bad news. They cannot handle being surprised by it six months later. Transparency in hard times earns lifelong trust.</div>
+<div class="section-head">What to Put in Each Update</div>
+<p class="body-text">Your monthly investor update does not need to be long. Three paragraphs is usually enough. The first covers the three biggest things that happened in the last 30 days — a new contract, a product milestone, a key hire, a revenue number. The second covers one significant challenge — what it is, how serious it is, and what you are doing about it. The third covers what is coming in the next 30 days. That is all investors need to feel informed and confident.</p>
+<p class="body-text">The quarterly report goes deeper. Include a summary financial statement — revenue, expenses, net income or loss, cash on hand — compared to your last forecast. If you missed a target, explain why. If you exceeded one, explain that too. Include a milestone update tied to the use-of-funds breakdown from your PPM. And open a Q&amp;A — either a call or a written question period — so investors can engage directly with the information.</p>
+<div class="section-head">Managing Bad News</div>
+<p class="body-text">Every business runs into problems. A major customer leaves. A product launch is delayed. A key team member departs. What distinguishes founders who maintain strong investor relationships through adversity is not the nature of the bad news — it is the timing and quality of the communication around it.</p>
+<p class="body-text">Investors find out about problems whether you tell them or not. In a private company, information travels through informal channels. When an investor hears bad news from a third party before hearing it from you, it destroys trust in a way that is very difficult to recover from. When they hear it from you, promptly, with context and a clear response plan, it actually strengthens the relationship. It signals that you are in control, that you respect them enough to communicate honestly, and that you are the kind of founder who manages hard moments rather than hiding from them.</p>
+<div class="section-head">Turning Investors Into Your Best Salespeople</div>
+<p class="body-text">The most efficient way to fill your next raise is through your current investors. A satisfied investor — one who has been kept informed, treated with respect, and seen their trust validated by your performance — is a walking endorsement. They talk to other investors. They mention your deal at their dinner table, their family office meetings. That word-of-mouth is worth more than any marketing campaign you will ever run.</p>
+<p class="body-text">Cultivate those referrals deliberately. At your quarterly update calls, after covering the business updates, simply ask: "Is there anyone in your network you think might be interested in our next round?" Most investors, if they are happy with how they have been treated, are glad to make introductions. You are not asking them to sell for you. You are asking them to connect you with people who might benefit from the same opportunity they are already in.</p>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">The clients who do this well turn their investor base into their most effective referral network. Happy investors become your marketing team — and they bring the next round with them.</p>
+
+<div class="section-head">What Good Post-Investment Communication Looks Like</div>
+<p class="body-text">The format of investor communication matters almost as much as the content. A quarterly update should be two to four pages — long enough to be substantive, short enough to be read in full. It should lead with the headline metrics: revenue versus projection, cash position, any material changes to the business plan, and the one or two developments from the quarter that matter most. Follow with a clear look ahead: what are the priorities for the next 90 days, and what would success look like?</p>
+<p class="body-text">The founders who are best at post-investment communication are not the ones who have the smoothest performance to report. They are the ones who maintain the same cadence and tone through difficult quarters as they do through strong ones. When performance is below plan, the communication does not shrink — it gets more specific. What happened. What it means. What you are doing about it. That kind of disciplined transparency is what keeps investors patient during difficult periods and enthusiastic during good ones.</p>
+<p class="body-text">One practical tip: never surprise an investor with bad news in a formal update. If something material and negative is developing, call your key investors directly before the written update goes out. Give them the information verbally, give them the chance to ask questions, and then follow up with the written summary. Investors who feel like partners — who are given information early, privately, and directly — respond very differently than investors who feel like they are reading a press release after the fact.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/strategy-call" target="_blank" class="cta-link">Learn how to build a loyal investor base</a></p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:4px">Managing your current investors well is what makes the next raise possible. Chapter 11 is about how that second — and third — raise gets built on the foundation you are laying right now.</p>
+`,
+ takeaways:['Managing investors after the close is as important as closing them','Regular communication keeps investors confident and loyal','Bad news delivered promptly builds more trust than good news delivered late','Happy investors become your best source of referrals and future capital']},
+
+// 13 — CH 11
+{type:'interior', pageNum:12, chLabel:'Chapter 11', chTitle:'Scaling Future Raises',
+ chSub:'Turning One Success Into Many',
+ content:`
+<p class="body-text">The best thing about doing your first raise right is that it sets up everything after. Each subsequent raise builds on the foundation — and if you laid it properly, each one gets faster, larger, and easier to close.</p>
+<div class="section-head">Why Your Second Raise Is Easier</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">You have a track record. Existing investors speak to your integrity and execution. The question investors ask is no longer whether you can deliver — it is whether they want in on the next deal.</p>
+<div class="section-head">Build the Repeatable System</div>
+<div class="bullet">Standardized legal documents updated and reused each round</div>
+<div class="bullet">CRM with your full investor network organized and current</div>
+<div class="bullet">Communication rhythm keeping all investors warm between raises</div>
+<div class="bullet">Follow-up scripts and conversation frameworks refreshed for each new offering</div>
+<div class="pullquote">A repeatable system is the most valuable thing you can build as a capital raiser. The money follows the system.</div>
+<div class="section-head">Documenting What You Learned</div>
+<p class="body-text">After you close your first raise, spend a full day documenting what worked and what did not. Which contacts in your CRM converted? Which outreach messages got responses? Which objections came up most frequently, and which responses worked best? What took longer than expected, and why? This institutional knowledge is the foundation of a faster second raise.</p>
+<p class="body-text">The founders who treat each raise as a learning opportunity — who systematically capture what worked and build it into their process for next time — consistently outperform those who treat each raise as a one-time event. The knowledge compounds. The network compounds. The results compound.</p>
+<div class="section-head">Building Your Reputation Between Raises</div>
+<p class="body-text">The period between your first and second raise is when your reputation in the investor community is built. This is when your communication rhythm matters most. Investors who hear from you regularly, who see you executing against your plan, and who feel respected and informed become evangelists. They mention your name in rooms you are not in. They become the advance team for your next raise without you ever having to ask.</p>
+<p class="body-text">Conversely, investors who are ignored between raises — who only hear from you when you need something — become skeptical. Even if the first deal performed well, the lack of communication signals a transactional relationship. Those investors do not re-invest, and they do not refer. The way you manage your investors between raises is as important as the raise itself.</p>
+<div class="section-head">Tiering Your Investor Base</div>
+<p class="body-text">As you close multiple raises, you will develop a tiered investor base. Tier 1 investors have committed in multiple rounds, actively referred others, and shown the deepest alignment with your vision. Give them early access to new offerings and direct access to you as a founder. They have earned it, and treating them accordingly pays dividends in every subsequent raise.</p>
+<p class="body-text">Tier 2 investors have committed once and remained engaged. They are candidates for reinvestment, but they need to be reminded of the value they have received. Tier 3 investors committed but have been relatively inactive as relationships. They require re-qualification before being included in a new raise — not every investor from Round 1 belongs in Round 2, especially as your offering size increases and your documentation requirements become more sophisticated.</p>
+<div class="section-head">Growing the Raise Size Each Round</div>
+<p class="body-text">As your track record builds, your ability to raise larger amounts increases — but the process must scale with it. A $500,000 raise can be managed with a spreadsheet and a handful of email threads. A $2 million raise cannot. A $5 million raise requires professional infrastructure across all four pillars. Founders who have closed multiple rounds consistently tell me the same thing: the systems they built for the first raise were the platforms the larger raises ran on. Do not wait until you are trying to raise $3 million to build the systems you should have had from the beginning.</p>
+<p class="body-text">The most successful serial capital raisers I have worked with treat investor relations as a year-round function — not an activity that starts when they need money and stops when they close. They send quarterly updates. They celebrate milestones publicly with their investor community. They make introductions between investors who could benefit from knowing each other. This kind of sustained relationship investment is what turns a one-time raise into a permanent source of capital that is available when you need it.</p>
+<p class="body-text" style="margin-top:8px;text-align:center"><a href="https://turnkeyppm.com/strategy-call" target="_blank" class="cta-link">Build a system that scales with every raise</a></p>
+<p class="body-text" style="font-style:italic;color:var(--text-light);font-size:calc(8px * var(--bfs));margin-top:4px">The system we have covered is powerful. But there is one element that determines whether any system works at all — and it has nothing to do with documents or pipelines. Chapter 12 covers it.</p>
+`,
+ takeaways:['Each raise builds on the last — track record and relationships compound','Second raise is easier because credibility is already established','Build the system once and improve it every round','Your investor network is your most valuable long-term asset']},
+
+// 14 — CH 12
+{type:'interior', pageNum:13, chLabel:'Chapter 12', chTitle:'The Investor-Ready Mindset',
+ chSub:'How Confidence, Integrity, and Preparation Create Unlimited Funding Potential',
+ content:`
+<p class="body-text">Every document, system, and script in this book is preparation. But there is one thing that determines whether any of it works — and it will not appear in your PPM, your financial model, or your CRM. It is mindset. And without it, the best system in the world will not close a single investor.</p>
+<div class="section-head">You Are Not Asking for Charity</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">You are offering a qualified investor the opportunity to participate in something real — something you built, believe in, and that has a legitimate chance to generate a return. That is an offer, not a request. Show up that way.</p>
+<div class="section-head">Integrity Is the Ultimate Strategy</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Reputation compounds faster than returns. Investors remember the entrepreneur who told the truth when it was uncomfortable. Integrity attracts serious investors and repels the wrong ones. Both outcomes are good.</p>
+<div class="pullquote">Confidence. Clarity. Capital. In that order. When you show up confident and clear, the capital follows.</div>
+<div class="section-head">Confidence Comes From Preparation, Not Personality</div>
+<p class="body-text">The founders who appear most confident in investor conversations are not always the most naturally charismatic. They are the most prepared. When you know your numbers cold, when you have reviewed your risk factors until you could recite them in your sleep, when you have practiced your responses to the most common objections until the words come naturally — that is when confidence becomes real. It is not manufactured. It is earned through preparation.</p>
+<p class="body-text">I have worked with founders who were reserved, quiet, even shy. And I have watched them walk into rooms and close investors with calm authority, because they knew their material better than anyone in the room. Confidence in a capital raise is not about being the loudest voice. It is about being the most credible one.</p>
+<div class="section-head">Handling Rejection Without Losing Momentum</div>
+<p class="body-text">Every raise involves rejection. That is a mathematical reality. If 1 in 10 serious prospects commits, then 9 out of 10 will say no at some stage. The question is not whether you will hear no — you will. The question is whether you can maintain your momentum and your confidence through those no&#39;s well enough to get to the yes.</p>
+<p class="body-text">The founders who close their raises are not the ones who never get rejected. They are the ones who process rejection quickly, learn what they can from it, and move forward without letting it color the next conversation. When an investor passes, ask what would have made it a yes. Log the answer. Update your materials or your pitch if the feedback is actionable. Then pick up the phone and dial the next name on the list.</p>
+<p class="body-text">I once worked with a founder who was turned down by fourteen consecutive contacts. He handled each no the same way â professionally, with a single follow-up question: "What would have made this a yes for you?" He logged every answer and refined his materials accordingly. On his fifteenth call, he landed his first commitment. Contact number fourteen â the one who had declined â made the introduction directly. Rejection, handled well, becomes a referral more often than most founders expect.</p>
+<div class="section-head">The Long Game</div>
+<p class="body-text">Capital raising is not a sprint. Even a well-organized raise with strong materials and a focused founder rarely closes in under 60 days. Most close between 90 and 180 days. Some take longer. The founders who succeed are the ones who treat it as a sustained professional effort — not a crisis to be resolved. They block time for investor calls. They execute follow-up on schedule. They maintain the communication rhythm even when momentum slows. They keep showing up.</p>
+<p class="body-text">I have seen founders give up three weeks before a raise would have closed, simply because they ran out of patience. That is the most expensive decision in capital raising. The system works. But it only works if you do.</p>
+<div class="section-head">What You Owe Your Investors</div>
+<p class="body-text">Taking someone&#39;s money is a serious responsibility. Every investor who commits to your raise is trusting you with capital they worked to accumulate. That trust deserves to be honored — not just by generating a return, but by keeping them informed, being transparent when things do not go as planned, and treating every investor relationship as a long-term commitment rather than a transaction.</p>
+<p class="body-text">The founders who build the best investor reputations are not necessarily the ones whose deals always perform perfectly. They are the ones whose investors always knew what was happening, who were never surprised by bad news because the founder communicated early and honestly, and who felt respected throughout the process. That reputation — built one investor relationship at a time — becomes the most valuable asset in your capital raising career.</p>
+<p class="body-text" style="margin-top:6px;font-size:calc(8.5px * var(--bfs))">Everything in this book is preparation. The mindset is what you bring to every room, every call, and every moment where a deal is made or lost. Prepare for both.</p>
+`,
+ takeaways:['You are offering an opportunity — not asking for charity','Confidence comes from preparation, not charisma','Integrity attracts serious investors and repels the wrong ones','Fundraising is a marathon — keep showing up']},
+
+// 15 — NEW SECTION: IF YOU WANT HELP
+{type:'interior', pageNum:14, chLabel:'Final Section', chTitle:'If You Want Help Doing This',
+ chSub:'You Do Not Have to Build This Alone',
+ content:`
+<p class="body-text">You now have the complete map. Legal structure, investor-ready financials, a marketing system that converts relationships into conversations, and a sales process that converts conversations into capital. That is the Four-Pillar System — and the founders who execute it properly close their raises.</p>
+<p class="body-text">But there is a gap between understanding a system and having it built for you, running, and ready to deploy. Most founders who read a book like this still get stuck — on the PPM, on the marketing setup, on what to say when an investor goes quiet after a promising call. Knowing the playbook does not mean you have the players on the field.</p>
+<div class="section-head">What TurnKey PPM Does for You</div>
+<div class="bullet">Legal and Compliance — we coordinate with a securities attorney so your PPM and documents are built correctly from day one</div>
+<div class="bullet">Financials — we help you get your numbers clean, credible, and ready to withstand investor scrutiny</div>
+<div class="bullet">Marketing — we build your fundraising website, configure your Zoho CRM pipeline, and deliver your full 21-day follow-up system</div>
+<div class="bullet">Sales — we give you the conversation framework, objection responses, and closing scripts for every investor call</div>
+<div class="pullquote">The founders who close their raises are not necessarily the smartest or the most experienced. They are the ones who had the right system behind them.</div>
+<div class="section-head">Why Founders Choose TurnKey PPM</div>
+<p class="body-text">Most of our clients come to us after one of two experiences. The first is a raise that stalled — they had the deal, they had the contacts, but after three months of conversations nothing closed. The second is a founder who has not started yet and wants to do it right from the beginning, without the months of expensive trial and error.</p>
+<p class="body-text">In both cases, what they needed was the same thing: a complete system built by people who have done this before. The securities attorney who knows Reg D. The financial review process that makes numbers credible. The fundraising website that positions the deal professionally. The CRM pipeline that tracks every investor automatically. The conversation framework that gives you the right words for every stage of the investor dialogue. That is what TurnKey PPM delivers, all four pillars, built in parallel, ready to deploy.</p>
+<div class="section-head">How the Engagement Works</div>
+<p class="body-text">We begin with a free strategy call. On that call, we review your offering, your current documentation, and your investor network. We tell you exactly what your raise needs — legally, financially, and operationally — and we give you an honest assessment of where you are in the process and what it will take to get to a close. You leave that call with a clear picture of your raise, regardless of whether we work together.</p>
+<p class="body-text">If it makes sense to move forward, we build your system in parallel across all four pillars. Most clients are investor-ready within four to six weeks. From there, we remain available throughout the raise — for document questions, for CRM guidance, for conversation coaching when an investor interaction goes sideways, and for the kind of deal-level judgment that only comes from having done this hundreds of times.</p>
+<div class="section-head">The Right Time to Start Is Now</div>
+<p class="body-text">The single most common regret I hear from founders who close their raises is that they wish they had started the preparation process sooner. A raise that begins with full documentation, a professional marketing infrastructure, and a trained sales approach closes faster, with less stress, and at better terms than one that is built on the fly. The preparation period is not lost time. It is the investment that makes everything else work.</p>
+<div class="section-head">Seven Things You Can Do Right Now</div>
+<p class="body-text">Knowledge without action is just entertainment. Before you close this book, do these seven things. Each takes less than an hour, and each one moves your raise forward in a concrete way.</p>
+<div class="bullet"><strong>List 20 names.</strong> Write down 20 people in your network who you believe qualify as accredited investors. Do not filter yet. Just names â that list is your starting point.</div>
+<div class="bullet"><strong>Write your one-paragraph pitch.</strong> Describe your business, the raise amount, and what an investor receives â in plain language a 12-year-old could follow. If you cannot do this clearly, you are not ready for investor conversations.</div>
+<div class="bullet"><strong>Pull your financial statements.</strong> Find your most recent P&amp;L, balance sheet, and cash flow statement. If you do not have all three, getting them is your first action item â everything else waits.</div>
+<div class="bullet"><strong>Draft your use of proceeds.</strong> Write a line-by-line breakdown of how you will deploy the capital: "Marketing: $120,000. Operations hire: $85,000. Equipment: $200,000. Working capital reserve: $95,000." Vague answers here kill deals. Investors will ask.</div>
+<div class="bullet"><strong>Download the PPM outline.</strong> Go to <a href="https://turnkeyppm.com/resources" target="_blank" class="cta-link">TurnkeyPPM.com/resources</a> and download the PPM framework. Read through all 10 sections. Note which ones you can answer today â and which reveal gaps that need to be filled before any investor conversation happens.</div>
+<div class="bullet"><strong>Set a target and a date.</strong> Decide how much you are raising and write down a first-close date â 90 days from today is realistic for a founder who moves with discipline. A raise without a deadline is a raise that never closes.</div>
+<div class="bullet"><strong>Book your strategy call.</strong> The first conversation with TurnKey PPM is free. You will leave with a clear picture of what your raise needs â legally, financially, and operationally â regardless of whether we work together. There is no cost to getting clarity.</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">If you are serious about your raise and want the full system built for you — from documents to website to closing scripts — let us talk. The first conversation is free. We will tell you exactly what your raise needs and whether we are the right fit to help you close it.</p>
+<div style="text-align:center;margin-top:12px;padding:10px 14px;background:var(--navy);border-radius:5px">
+  <div style="font-size:calc(8px * var(--bfs));letter-spacing:2px;color:rgba(201,168,76,0.65);text-transform:uppercase;margin-bottom:6px">Ready to raise capital the right way?</div>
+  <a href="https://turnkeyppm.com/strategy-call" target="_blank" style="display:inline-block;font-size:calc(10px * var(--bfs));color:var(--navy);background:var(--gold);padding:8px 18px;border-radius:4px;text-decoration:none;font-weight:700;letter-spacing:0.5px">Book Your Free Strategy Call</a>
+  <div style="font-size:calc(8px * var(--bfs));color:rgba(201,168,76,0.45);margin-top:6px;font-style:italic">TurnkeyPPM.com</div>
+</div>
+`},
+
+// 16 — RESOURCES
+{type:'interior', pageNum:15, chLabel:'Resources', chTitle:'Tools and Templates',
+ content:`
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Everything in this book is backed by downloadable tools and templates at <a href="https://turnkeyppm.com/resources" target="_blank" class="cta-link">TurnkeyPPM.com/resources</a>. These resources are designed to be used alongside the chapters — not just as reference material, but as working tools you can deploy in your actual raise.</p>
+<div class="resource-section">
+  <div class="resource-label">Legal and Compliance</div>
+  <div class="resource-item">Private Placement Memorandum outline — the structural framework used by securities attorneys to draft Reg D-compliant PPMs, with annotated guidance on each required section</div>
+  <div class="resource-item">Subscription Agreement template — the document your investors sign to commit capital, with standard representations and warranties in plain-language format</div>
+  <div class="resource-item">Investor Questionnaire and Form D filing guide — the accredited investor verification process and the SEC notice filing your attorney will complete on your behalf</div>
+</div>
+<div class="resource-section">
+  <div class="resource-label">Financial Tools</div>
+  <div class="resource-item">Pro-forma financial model template — a structured spreadsheet for projecting revenue, expenses, and returns across a 3-to-5-year horizon that investors expect to see</div>
+  <div class="resource-item">Cap table template — a clear ownership breakdown showing how equity is allocated among founders, early investors, and future rounds, including dilution scenarios</div>
+  <div class="resource-item">Use-of-proceeds worksheet — a detailed line-item breakdown of how investor capital will be deployed, which is a required disclosure in every PPM</div>
+</div>
+<div class="resource-section">
+  <div class="resource-label">Marketing and Sales</div>
+  <div class="resource-item">Fundraising website outline — the page structure, content hierarchy, and compliance review checklist for your investor-facing website</div>
+  <div class="resource-item">Zoho CRM setup guide — step-by-step instructions for configuring your investor pipeline, stage labels, and automated follow-up triggers</div>
+  <div class="resource-item">21-day follow-up sequence — a complete email-and-call cadence for moving investors from initial interest through to commitment, with scripts for each touchpoint</div>
+  <div class="resource-item">Investor conversation framework and closing scripts — the language guide for every stage of the investor dialogue, from the opening call to the final ask</div>
+  <div class="resource-item">Objection handling guide — responses to the 15 most common investor objections, categorized by stage and investor type</div>
+</div>
+<div style="text-align:center;margin-top:12px;padding:10px;background:var(--navy);border-radius:4px">
+  <div style="font-size:calc(8px * var(--bfs));letter-spacing:2px;color:rgba(201,168,76,0.6);text-transform:uppercase;margin-bottom:4px">Download free at</div>
+  <a href="https://turnkeyppm.com/resources" target="_blank" style="display:block;font-family:&#39;Playfair Display&#39;;color:var(--gold);font-size:calc(12px * var(--bfs));margin-bottom:7px;text-decoration:none;">TurnkeyPPM.com/resources</a>
+  <a href="https://turnkeyppm.com/strategy-call" target="_blank" style="font-size:calc(9px * var(--bfs));color:var(--navy);background:var(--gold);padding:5px 14px;border-radius:4px;text-decoration:none;font-weight:700">Book a Strategy Call</a>
+</div>
+`},
+
+// 17 — ABOUT
+{type:'interior', pageNum:16, chLabel:'About the Author', chTitle:'Dominic Scacci',
+ content:`
+<div class="about-name">Dominic Scacci</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Dominic Scacci has spent more than fifty years in business, finance, and capital markets — guiding entrepreneurs, executives, and investors through the realities of raising and managing private capital.</p>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Beginning his career at Merrill Lynch in the late 1960s, he went on to serve as President of a NASDAQ-listed technology company and has structured private placements across real estate, retail, software, commercial fishing, and biotechnology.</p>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Through TurnKey PPM, Dominic created the Four-Pillar System — helping business owners become investor-ready: organized, compliant, confident, and credible.</p>
+<div class="section-head" style="font-size:calc(9px * var(--bfs));margin-top:10px">A Career Spanning Five Decades</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Dominic&#39;s career began on the institutional side — at Merrill Lynch, where he learned the mechanics of capital markets from some of the most experienced professionals in the industry. That foundation gave him something most capital raising consultants never develop: a genuine understanding of how money moves, how institutional investors think, and what separates deals that close from deals that stall.</p>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">In the years that followed, he moved into operating roles — running a NASDAQ-listed technology company taught him that the same capital raising discipline that works on Wall Street applies equally to Main Street companies raising from private investors. The fundamentals do not change. The stakes are different, but the rules are the same.</p>
+<div class="section-head" style="font-size:calc(9px * var(--bfs));margin-top:10px">Why He Founded TurnKey PPM</div>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">After decades of watching good businesses fail to raise capital for entirely preventable reasons, Dominic founded TurnKey PPM to solve the problem systematically. The Four-Pillar System — Legal and Compliance, Finance, Marketing, Sales — was built from direct experience: knowing exactly where founders get stuck and what it takes to get them to a close. TurnKey PPM exists to deliver that system as a complete, done-for-you solution for business owners who are ready to raise capital the right way.</p>
+<p class="body-text" style="font-size:calc(8.5px * var(--bfs))">Today, TurnKey PPM works with founders across industries, at every stage of the capital raising process — from first-time raisers putting together their initial offering documents to experienced operators managing multi-round capital programs. The constant across every engagement is the same commitment: structure the raise correctly, present it credibly, and give the founder every tool they need to close.</p>
+<div class="big-quote">Confidence. Clarity. Capital.<br>That is the Investor-Ready Mindset.</div>
+<div class="contact-row"><span class="contact-label">Web:</span><span class="contact-val">TurnkeyPPM.com</span></div>
+<div class="contact-row"><span class="contact-label">Email:</span><span class="contact-val">Info@TurnkeyPPM.com</span></div>
+<div class="contact-row"><span class="contact-label">Phone:</span><span class="contact-val">(305) 590-5635</span></div>
+<div class="contact-row"><span class="contact-label">Address:</span><span class="contact-val">800 Brickell Ave, 4th Floor, Miami</span></div>
+<p style="text-align:center;margin-top:12px"><a href="https://turnkeyppm.com/strategy-call" target="_blank" class="cta-link">Book a free strategy call</a></p>
+`},
+
+// 18 — BACK COVER
+{type:'back'},
+
+];
+
+// ══════════════════════════════════════════════════════
+//  RENDER PAGES
+// ══════════════════════════════════════════════════════
+const book = document.getElementById('book');
+const totalPages = pages.length;
+
+function renderCover() {
+  return `<div class="p-cover page-front">
+  <div class="cover-gold-top"></div>
+  <div class="cover-inner">
+    <div class="cover-corner tl"></div><div class="cover-corner tr"></div>
+    <div class="cover-corner bl"></div><div class="cover-corner br"></div>
+    <div class="cover-pub">TurnKey PPM</div>
+    <div class="cover-rule"></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+      <div class="cover-the">The</div>
+      <div class="cover-title">Private<br><span class="gold">Placement</span><br>Playbook</div>
+      <div class="cover-diamond"><div class="line"></div><div class="d"></div><div class="line"></div></div>
+      <div class="cover-sub">Your Complete Guide to Raising Capital<br>from Private Investors</div>
+    </div>
+    <div class="cover-author-block">
+      <div class="cover-by">By</div>
+      <div class="cover-name">Dominic Scacci</div>
+      <div class="cover-title-sm">Founder, TurnKey PPM &middot; 50+ Years in Capital Markets</div>
+    </div>
+  </div>
+  <div class="cover-dark-bot">
+    <a href="https://www.turnkeyppm.com" target="_blank" class="cover-web" style="text-decoration:none;color:rgba(201,168,76,0.55);cursor:pointer;">TurnkeyPPM.com</a>
+    <span class="cover-pillar">The Four-Pillar System</span>
+  </div>
+  <div class="cover-gold-bot"></div>
+</div>`;
+}
+
+function renderBack() {
+  return `<div class="p-cover page-front" style="background:#060f1c">
+  <div class="cover-gold-top"></div>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px">
+    <div style="width:50px;height:1px;background:rgba(201,168,76,0.3);margin-bottom:20px"></div>
+    <div style="font-family:'Playfair Display';font-style:italic;font-size:calc(13px * var(--bfs));color:rgba(240,230,200,0.7);text-align:center;line-height:1.8;margin-bottom:20px">
+      "Confidence. Clarity. Capital.<br>In that order."
+    </div>
+    <div style="width:50px;height:1px;background:rgba(201,168,76,0.3);margin-bottom:24px"></div>
+    <div style="font-size:calc(9px * var(--bfs));letter-spacing:3px;color:rgba(201,168,76,0.5);text-transform:uppercase;margin-bottom:6px">TurnKey PPM</div>
+    <div style="font-size:calc(8px * var(--bfs));color:rgba(201,168,76,0.35);letter-spacing:1px">The Four-Pillar System</div>
+    <a href="https://www.turnkeyppm.com" target="_blank" style="font-size:calc(8px * var(--bfs));color:rgba(201,168,76,0.35);margin-top:4px;text-decoration:none;cursor:pointer;">TurnkeyPPM.com</a>
+  </div>
+  <div class="cover-gold-bot"></div>
+</div>`;
+}
+
+function renderTOC() {
+  // [label, title, page-index in pages array]
+  const toc = [
+    ['Introduction', 'Why I Wrote This Book',             2],
+    ['Chapter 1',    'The Private Placement Advantage',   3],
+    ['Chapter 2',    'Decoding the PPM',                  4],
+    ['Chapter 3',    'Investor-Ready Financials',         5],
+    ['Chapter 4',    'The Marketing Pillar',              6],
+    ['Chapter 5',    'The Sales Pillar',                  7],
+    ['Chapter 6',    'The Investor-Ready Roadmap',        8],
+    ['Chapter 7',    'Raising Your First Round',          9],
+    ['Chapter 8',    'Working With Professionals',       10],
+    ['Chapter 9',    'Investor Psychology',              11],
+    ['Chapter 10',   'Managing Your Offering',           12],
+    ['Chapter 11',   'Scaling Future Raises',            13],
+    ['Chapter 12',   'The Investor-Ready Mindset',       14],
+    ['Final Section','If You Want Help Doing This',      15],
+    ['Resources',    'Tools and Templates',              16],
+  ];
+  const rows = toc.map(([l,t,pg]) =>
+    `<div class="toc-entry toc-clickable" data-page="${pg}" title="Jump to ${t}">
+       <span class="toc-label">${l}</span>
+       <span class="toc-dots"></span>
+       <span class="toc-title">${t}</span>
+       <span class="toc-arrow">&#8594;</span>
+     </div>`
+  ).join('');
+  return `<div class="p-interior page-front">
+  <div class="p-head"></div>
+  <div class="p-content">
+    <div class="ch-label">Contents</div>
+    <div class="ch-title" style="margin-bottom:6px">Table of Contents</div>
+    <div style="font-size:calc(8px * var(--bfs));color:var(--gold);font-style:italic;margin-bottom:8px;font-family:'Libre Baskerville'">Tap any chapter to jump directly to it</div>
+    <div class="ch-rule"></div>
+    ${rows}
+  </div>
+  <div class="p-foot"><a href="https://turnkeyppm.com" target="_blank" class="p-foot-title" style="color:rgba(201,168,76,0.7);text-decoration:none;position:relative;z-index:25;cursor:pointer;">TurnkeyPPM.com</a><span class="p-foot-pg">—</span></div>
+</div>`;
+}
+
+function renderInterior(data) {
+  const sub = data.chSub ? `<div class="ch-sub">${data.chSub}</div>` : '';
+  const tk = data.takeaways ? `
+    <div class="takeaway-box">
+      <div class="takeaway-label">Key Takeaways</div>
+      ${data.takeaways.map(t=>`<div class="takeaway-item">${t}</div>`).join('')}
+    </div>` : '';
+  return `<div class="p-interior page-front">
+  <div class="p-head"></div>
+  <div class="p-content">
+    <div class="ch-label">${data.chLabel}</div>
+    <div class="ch-title">${data.chTitle}</div>
+    ${sub}
+    <div class="ch-rule"></div>
+    ${data.content}
+    ${tk}
+  </div>
+  <div class="p-foot"><a href="https://turnkeyppm.com" target="_blank" class="p-foot-title" style="color:rgba(201,168,76,0.7);text-decoration:none;position:relative;z-index:25;cursor:pointer;">TurnkeyPPM.com</a><span class="p-foot-pg">${data.pageNum}</span></div>
+</div>`;
+}
+
+// Build all page elements
+pages.forEach((pd, i) => {
+  const el = document.createElement('div');
+  el.className = 'page';
+  el.dataset.index = i;
+
+  let frontHTML = '';
+  if (pd.type === 'cover') frontHTML = renderCover();
+  else if (pd.type === 'toc') frontHTML = renderTOC();
+  else if (pd.type === 'back') frontHTML = renderBack();
+  else frontHTML = renderInterior(pd);
+
+  el.innerHTML = frontHTML;
+  book.appendChild(el);
+});
+
+// ══════════════════════════════════════════════════════
+//  FLIP LOGIC
+// ══════════════════════════════════════════════════════
+let currentPage = 0;
+let animating = false;
+const pageEls = Array.from(book.querySelectorAll('.page'));
+
+function updateStack() {
+  // For instant jumps: set is-current on target, clear all others
+  pageEls.forEach((el, i) => {
+    el.classList.remove('is-current','turn-out-fwd','turn-out-bwd','turn-reveal');
+    if (i === currentPage) {
+      el.classList.add('is-current');
+    }
+  });
+}
+
+function updateNav() {
+  document.getElementById('counter').textContent = (currentPage + 1) + ' / ' + totalPages;
+  document.getElementById('prevBtn').disabled = currentPage === 0;
+  document.getElementById('nextBtn').disabled = false; // Next always enabled — loops to cover on last page
+  const hint = document.getElementById('hint');
+  // Show navigation hint only on cover page, and only on smaller screens
+  if (currentPage === 0 && window.innerWidth < 1080) {
+    hint.style.display = 'block';
+  } else {
+    hint.style.display = 'none';
+  }
+}
+
+function flipForward() {
+  if (animating) return;
+  if (currentPage >= totalPages - 1) {
+    // Last page — loop back to the cover
+    jumpToPageInstant(0);
+    return;
+  }
+  animating = true;
+  const outEl = pageEls[currentPage];
+  const inEl  = pageEls[currentPage + 1];
+  currentPage++;
+  // Reveal the incoming page beneath with a brightening effect
+  inEl.classList.add('is-current', 'turn-reveal');
+  // Fold the outgoing page away over the top (higher z-index, pivots left)
+  outEl.classList.remove('is-current');
+  outEl.classList.add('turn-out-fwd');
+  updateNav();
+  setTimeout(updateNavActive, 420);
+  setTimeout(() => {
+    outEl.classList.remove('turn-out-fwd');
+    inEl.classList.remove('turn-reveal');
+    animating = false;
+  }, 440);
+}
+
+function flipBack() {
+  if (currentPage <= 0 || animating) return;
+  animating = true;
+  const outEl = pageEls[currentPage];
+  const inEl  = pageEls[currentPage - 1];
+  currentPage--;
+  // Reveal the incoming page beneath with a brightening effect
+  inEl.classList.add('is-current', 'turn-reveal');
+  // Fold the outgoing page away to the right (higher z-index, pivots right)
+  outEl.classList.remove('is-current');
+  outEl.classList.add('turn-out-bwd');
+  updateNav();
+  setTimeout(updateNavActive, 420);
+  setTimeout(() => {
+    outEl.classList.remove('turn-out-bwd');
+    inEl.classList.remove('turn-reveal');
+    animating = false;
+  }, 360);
+}
+
+// click-zone listeners removed — Back/Next buttons are the only nav triggers
+document.getElementById('nextBtn').addEventListener('click', flipForward);
+document.getElementById('prevBtn').addEventListener('click', flipBack);
+
+// touch-swipe page-turning removed — use Back/Next buttons on touch devices
+
+// keyboard
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') flipForward(); // Space removed — it conflicts with scrolling
+  if (e.key === 'ArrowLeft') flipBack();
+});
+
+updateStack();
+updateNav();
+
+// Navigation Sidebar
+const navSidebar = document.getElementById('navSidebar');
+const navToggle = document.getElementById('navToggle');
+const navList = document.getElementById('navList');
+
+const TOGGLE_OPEN_HTML  = '<span class="nav-toggle-icon">✕</span><span class="nav-toggle-divider"></span><span class="nav-toggle-label">Close</span>';
+const TOGGLE_CLOSE_HTML = '<span class="nav-toggle-icon">📖</span><span class="nav-toggle-divider"></span><span class="nav-toggle-label">Chapters</span><span class="nav-toggle-sub">Jump to any</span>';
+
+navToggle.addEventListener('click', () => {
+  navSidebar.classList.toggle('open');
+  navToggle.innerHTML = navSidebar.classList.contains('open') ? TOGGLE_OPEN_HTML : TOGGLE_CLOSE_HTML;
+});
+
+function populateNav() {
+  const items = pages.map((pd, i) => {
+    if (pd.type === 'cover' || pd.type === 'back') return '';
+    if (pd.type === 'toc') {
+      return `<div class="nav-item" data-page="${i}">
+        <div class="nav-item-title">Table of Contents</div>
+      </div>`;
+    }
+    return `<div class="nav-item" data-page="${i}">
+      <div class="nav-item-label">${pd.chLabel}</div>
+      <div class="nav-item-title">${pd.chTitle}</div>
+    </div>`;
+  }).join('');
+  
+  navList.innerHTML = items;
+  
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const target = parseInt(item.dataset.page);
+      jumpToPageInstant(target);
+      // sidebar stays open — user closes it manually via the × button
+    });
+  });
+}
+
+function jumpToPage(target) {
+  if (target === currentPage || animating) return;
+  const forward = target > currentPage;
+  function step() {
+    if (currentPage === target) {
+      updateNavActive();
+      return;
+    }
+    if (forward) flipForward();
+    else flipBack();
+    setTimeout(step, 300);
+  }
+  step();
+}
+
+function jumpToPageInstant(target) {
+  if (target === currentPage) return;
+  if (target < 0 || target >= totalPages) return;
+  currentPage = target;
+  updateStack();
+  updateNav();
+  updateNavActive();
+}
+
+function updateNavActive() {
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.classList.remove('active');
+    if (parseInt(item.dataset.page) === currentPage) {
+      item.classList.add('active');
+    }
+  });
+}
+
+// updateNavActive is now called directly inside flipForward / flipBack above
+
+// ── Auto-open sidebar on wide screens (desktop) ──
+function initDesktopNav() {
+  if (window.innerWidth >= 1080) {
+    navSidebar.classList.add('open');
+    navToggle.innerHTML = TOGGLE_OPEN_HTML;
+  }
+}
+initDesktopNav();
+
+// ── Attract animation: wiggle the tab after a short delay on mobile/narrow ──
+if (window.innerWidth < 1080) {
+  setTimeout(() => {
+    const tog = document.getElementById('navToggle');
+    tog.classList.add('tab-attract');
+    tog.addEventListener('animationend', () => tog.classList.remove('tab-attract'), { once: true });
+  }, 2000);
+}
+
+populateNav();
+updateNavActive();
+
+// Stop links from triggering page flips
+document.addEventListener('click', function(e) {
+  if (e.target.tagName === 'A' || e.target.closest('a')) {
+    e.stopPropagation();
+  }
+}, true);
+
+// TOC clickable entries — jump to chapter
+document.addEventListener('click', function(e) {
+  const entry = e.target.closest('.toc-clickable');
+  if (!entry) return;
+  e.stopPropagation();
+  const target = parseInt(entry.dataset.page);
+  if (!isNaN(target)) {
+    jumpToPageInstant(target);
+    // sidebar stays open after TOC navigation
+  }
+}, true);
+
+// ── FONT SIZE CONTROLS ──────────────────────────────────────
+(function () {
+  const SCALES    = [0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75];
+  const LABELS    = ['75%', '85%', '100%', '115%', '130%', '150%', '175%'];
+  let   idx       = 2; // default = 100%
+
+  const decBtn    = document.getElementById('fontDecBtn');
+  const incBtn    = document.getElementById('fontIncBtn');
+  const label     = document.getElementById('fontLabel');
+
+  function apply() {
+    document.documentElement.style.setProperty('--bfs', SCALES[idx]);
+    label.textContent      = LABELS[idx];
+    decBtn.disabled        = idx === 0;
+    incBtn.disabled        = idx === SCALES.length - 1;
+    // Persist preference
+    try { localStorage.setItem('ppp-font-idx', idx); } catch(e) {}
+  }
+
+  decBtn.addEventListener('click', () => { if (idx > 0)                { idx--; apply(); } });
+  incBtn.addEventListener('click', () => { if (idx < SCALES.length-1) { idx++; apply(); } });
+
+  // Keyboard shortcuts: Ctrl/Cmd + Plus/Minus
+  document.addEventListener('keydown', e => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && (e.key === '+' || e.key === '=')) { e.preventDefault(); if (idx < SCALES.length-1) { idx++; apply(); } }
+    if (mod && e.key === '-')                    { e.preventDefault(); if (idx > 0)               { idx--; apply(); } }
+    if (mod && e.key === '0')                    { e.preventDefault(); idx = 2; apply(); }
+  });
+
+  // Restore saved preference
+  try {
+    const saved = parseInt(localStorage.getItem('ppp-font-idx'), 10);
+    if (!isNaN(saved) && saved >= 0 && saved < SCALES.length) { idx = saved; }
+  } catch(e) {}
+
+  apply();
+})();
+
+</script>
+</body>
+</html>
